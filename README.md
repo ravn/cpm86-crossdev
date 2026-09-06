@@ -9,7 +9,9 @@ Languages supported are:
 - Basic (DR CBASIC, DR Personal Basic, Microsoft Basic)
 - Pascal (Pascal MT+, Turbo Pascal)
 - Fortran-77
+- COBOL (Micro Focus Level II COBOL for CP/M-86)
 - PL/M-86
+- PL/I (DR PL/I-86 1.0) (Not yet functional)
 - Lisp (XLISP 1.1)
 
 ## Thanks
@@ -35,10 +37,11 @@ A cleaned-up distribution and kernel is available at https://github.com/tsupplis
 - Turbo Pascal 3.02 for CP/M-86 — the last CP/M-86 release from Borland; stored in `src/turbo`, extracted from the RC750 disk image at (https://rc700.dk/software/RC750_TurboPascal_v3.01a/files/RC750_TurboPascal_v3.01a.img.bz2); includes the compiler (`turbo.cmd`), installer (`tinst.cmd`) and message/data files
 - CB-86 CBASIC compiler version 2.0 (CP/M-86) / 2.1 (DOS) and libraries from Digital Research
 - M2CBASIC 1.4 for CP/M-86 (http://www.cpm.z80.de/download/m2cbasic.zip) — Microsoft BASIC to CBASIC source converter; includes the translator (`m2cbasic.cmd` with overlays `m2cb1.ovr`–`m2cb9.ovr`), runtime libraries (`m2cblib.bas`, `m2cbrio.bas`, `m2cbrio.rlo`, `m2cbrio.am`) and companion utility (`m2cbconv.cmd`)
-- DR Personal Basic 1.2 for CP/M-86 (recovered from https://datamuseum.dk/wiki/Bits:30002879, stored in `src/dr/basic.cmd`; the original 1.1 release is also available at http://www.cpm.z80.de/download/pbasic86.zip)
+- DR Personal Basic 1.2 for CP/M-86 (recovered from https://datamuseum.dk/wiki/Bits:30002879, stored in `src/drtools/basic.cmd`; the original 1.1 release is also available at http://www.cpm.z80.de/download/pbasic86.zip)
 - nasm netwide assembler version 3.02
 - masm 1.10, link 2.0, asm 2.44a, exe2bin 1.1, hex2bin from Microsoft (the version of masm in this repository has been patched to work with emu2 and other emulators, see https://github.com/tsupplis/pcdos11-hacking for details). asm.com and hex2bin.com have been rebuilt from modified sources at https://github.com/tsupplis/pcdos11-hacking .
-- Microsoft Basic 5.22 for CP/M-86 (`mbasic86.cmd`) and 5.28 for DOS (`mbasic86.com`), both included in the repository as patched binaries (unpatched originals kept as `mbasic86.org` / `mbasorig.com`); patch notes at [src/microsoft/msbasic-patch.md](src/microsoft/msbasic-patch.md)
+- Microsoft Basic 5.22 for CP/M-86 (`mbasic86.cmd`) and 5.28 for DOS (`mbasic86.com`), both included in the repository as patched binaries (unpatched originals kept as `mbasic86.org` / `mbasorig.com`); patch notes at [src/mstools/msbasic-patch.md](src/mstools/msbasic-patch.md)
+- DR PL/I-86 1.0 for CP/M-86 (http://www.cpm.z80.de/download/pli86.zip) — compiler (`pli.cmd` + overlays `pli0.ovr`–`pli2.ovr`), linker (`link86.cmd`), runtime library (`plilib.l86`), include files (`dio86.dcl`, `diomod.dcl`, `fcb.dcl`, `record.dcl`), CP/M DIO assembly sources (`cpmdio.a86`, `div2.a86`, `fdiv2.a86`)
 - Intel PL/M-86 3.30 compiler (plm86.exe), Intel ASM-86 2.1 assembler (asm86.exe), Intel linker 2.30 (link.exe) and librarian 2.1 (lib86.exe) and locator 2.5(loc86.exe) from the retroarchive (http://www.retroarchive.org/dos/lang/PLM8086Tools.zip). A real-world example of a CP/M-86 project written in PL/M-86 is available at (https://github.com/tsupplis/ccpm86-y2k).
 
 - The Super Cool emu2 DOS/CP/M-86 emulator version 2021.01 (https://github.com/dmsc/emu2). This is an incredible way to bring dos command line development tools to a modern and up to date shell/make/whatever based dev environment. Another stunning emulator. Emu2 and PCE are an incredible pair. We use the emu2-cpm86 fork (https://github.com/johnsonjh/emu2-cpm86), which adds and keeps improving CP/M-86 support on top of upstream emu2.
@@ -62,11 +65,49 @@ The following tools are not included and downloaded by the fetch tool but requir
 - emu2 and tnylpo are open source with their licenses described respectively at (https://github.com/dmsc/emu2/blob/master/LICENSE) and (https://gitlab.com/gbrein/tnylpo/-/blob/master/LICENSE); the emu2-cpm86 fork we build is licensed under GPL-2.0, see (https://github.com/johnsonjh/emu2-cpm86/blob/local/cpm86/LICENSE)
 - nasm license terms can be found at (https://www.nasm.us)
 - src/tools/hexcom.c is a DRI HEXCOM 3.00 compatible reimplementation by Jeffrey H. Johnson, imported from https://github.com/johnsonjh/tpzasm/blob/master/src/hexcom.c under the MIT-0 license
-- XLISP 1.1 is public domain software by David Betz; the source is stored in `src/xlisp`
+- DR PL/I-86 1.0 for CP/M-86 is a Digital Research product; usage is documented at (http://www.cpm.z80.de/license.html) and (http://www.cpm.z80.de/faq.html)
+- XLISP 1.1 is public domain software by David Betz; the source is at https://github.com/tsupplis/cpm86-ports
+- PolyPascal-86 V3.11 is a PolyData MicroCenter A/S product; its licensing is unclear
+- Micro Focus Level II COBOL V2.1 for CP/M-86 is a Micro Focus Limited product (Copyright © 1981, 1983); its licensing is unclear
 - I am not guaranteeing in any ways the components mentioned above. You are of course free to use these at your own risk if you accept the conditions of usage given above.
 
 > [!WARNING]
 > The Intel PL/M-86 3.30 tools licensing is unclear; their usage is left to the discretion of the end user.
+
+> [!WARNING]
+> The PolyPascal-86 V3.11 (PolyData MicroCenter A/S) tools licensing is unclear; their usage is left to the discretion of the end user.
+
+> [!WARNING]
+> The Micro Focus Level II COBOL V2.1 (Micro Focus Limited) tools licensing is unclear; their usage is left to the discretion of the end user.
+
+## Prerequisites
+
+The following prerequisites are required to build **cpm86-crossdev**.
+
+If they aren't already available on your system, they can be installed with your
+favorite package manager.
+
+### Requirements
+
+* C/C++ toolchain supporting **C99** and **C++14** (*e.g.*, [GNU GCC](https://gcc.gnu.org/) or [LLVM Clang](https://clang.llvm.org/))
+* [CMake](https://cmake.org/)
+* [`dos2unix`](https://dos2unix.sourceforge.io/)
+* [`git`](https://git-scm.com/)
+* [GNU Bash](https://www.gnu.org/software/bash/)
+* [GNU Coreutils](https://www.gnu.org/software/coreutils/) or equivalent
+* [GNU Gzip](https://www.gnu.org/software/gzip/)
+* [GNU Make](https://www.gnu.org/software/make/)
+* [GNU `patch`](https://savannah.gnu.org/projects/patch/)
+* [GNU Screen](https://www.gnu.org/software/screen/)
+* [GNU `tar`](https://www.gnu.org/software/tar/), [libarchive `tar`](https://www.libarchive.org/), or equivalent
+* [GNU Wget](https://www.gnu.org/software/wget/)
+* [Info-ZIP Unzip](https://infozip.sourceforge.net/UnZip.html)
+* [ncurses](https://invisible-island.net/ncurses/)
+* [XZ Utils](https://tukaani.org/xz/)
+
+### Optional
+
+* [Docker](https://www.docker.com/), [Podman](https://podman.io/), or equivalent
 
 ## Script Mapping
 
@@ -87,8 +128,8 @@ All the tools are wrapped in the bin directory for direct usage:
 | cpm_asm86     | asm86.com   | DR assembler (CP/M-80 tool)        |
 | cpm_gencmd    | gencmd.com  | DR H86 converter (CP/M-80 tool)    |
 | cpm_xlt86     | xlt86.com   | DR 8080→8086 translator (CP/M-80, via tnylpo) |
-| cpm86_asm86   | asm86.cmd   | DR assembler (CP/M-86, via emu2)   |
-| cpm86_gencmd  | gencmd.cmd  | DR H86 converter (CP/M-86, via emu2) |
+| cpm86_asm86   | asm86.cmd   | DR assembler (CP/M-86, via emu2, not working yet)   |
+| cpm86_gencmd  | gencmd.cmd  | DR H86 converter (CP/M-86, via emu2, not working yet) |
 | cpm86_basic   | basic.cmd   | DR Personal Basic 1.2 (via cpm86)  |
 | cpm86_mbasic  | mbasic86.cmd | Microsoft Basic 5.22 (CP/M-86, via emu2) |
 | pcdev_mbasic  | mbasic86.com | Microsoft Basic 5.28 (DOS, via emu2)     |
@@ -126,14 +167,20 @@ All the tools are wrapped in the bin directory for direct usage:
 | aztec42_obd   | obd.exe     | Aztec C object dump                |
 | aztec42_obj   | obj.exe     | Aztec C object lister              |
 | aztec42_hex86 | hex86.exe   | Aztec C H86 generator              |
-| turbo         | turbo.cmd      | Turbo Pascal 3.01 (CP/M-86)             |
+| ppcpm_ppas    | ppas.cmd       | PolyPascal-86 V3.11 compiler+editor (CP/M-86) |
+| ppcpm_ppbs    | ppbs.cmd       | PolyPascal-86 V3.11 BCD business variant (CP/M-86) |
+| ppcpm_pp87    | pp87.cmd       | PolyPascal-86 V3.11 8087 FPU variant (CP/M-86) |
+| ppdos_ppas    | ppas.com       | PolyPascal-86 V3.11 compiler+editor (DOS) |
+| ppdos_ppbs    | ppbs.com       | PolyPascal-86 V3.11 BCD business variant (DOS) |
+| ppdos_pp87    | pp87.com       | PolyPascal-86 V3.11 8087 FPU variant (DOS) |
+| cpm86_turbo   | turbo.cmd      | Turbo Pascal 3.01 (CP/M-86)             |
 | drpmt_pc      | mt+86.cmd      | Pascal MT+ 3.3 compiler                 |
 | drpmt_link    | linkmt.cmd     | Pascal MT+ 3.3 linker                   |
 | drpmt_asm     | asmt86.cmd     | Pascal MT+ 3.3 assembler                |
 | drfcpm_f77    | f77.cmd        | DR Fortran-77 4.0 compiler              |
-| drfcpm_link   | link86.cmd     | DR Fortran-77 4.0 linker                |
+| drfcpm_link   | linkcmd.exe     | DR Fortran-77 4.0 linker                |
 | drccpm_cc     | drc860+861.cmd | DR C 1.11 compiler (two-pass)           |
-| drccpm_link   | link86.cmd     | DR C 1.11 linker                        |
+| drccpm_link   | linkcmd.exe     | DR C 1.11 linker                        |
 | m2cb_cvt      | m2cbasic.cmd | M2CBASIC 1.4 MBASIC to CBASIC converter |
 | drcbcpm_bc    | cb86.exe    | DR cbasic compiler for CP/M-86     |
 | drcbcpm_link  | link86.exe  | DR cbasic linker for CP/M-86       |
@@ -151,14 +198,18 @@ All the tools are wrapped in the bin directory for direct usage:
 | intel_link    | link.exe    | Intel linker                       |
 | intel_lib86   | lib86.exe   | Intel librarian                    |
 | intel_loc86   | loc86.exe   | Intel locator                      |
-| cpm86_xlisp   | xlisp.cmd   | XLISP 1.1 interpreter (built from src/xlisp) |
+| drpli_pc      | pli.cmd     | DR PL/I-86 1.0 compiler                     |
+| drpli_link    | linkcmd.exe  | DR PL/I-86 1.0 linker                        |
+| cpm86_xlisp   | xlisp.cmd   | XLISP 1.1 interpreter (built from source) |
+| mfcobol_cc    | cobol.cmd   | Micro Focus Level II COBOL compiler (CP/M-86) |
+| mfcobol_run   | run.cmd     | Micro Focus Level II COBOL runtime (CP/M-86)  |
 
 ## Fetching the tools
 
 The development environment can be assembled by using the following steps:
 ```
 ./fetch_tools
-export PATH=`pwd`/bin
+export PATH="$(pwd -P)"/bin
 ```
 it pulls the following:
 - aztec 3.4 c compiler  (https://www.aztecmuseum.ca/az8634b.zip)
@@ -172,7 +223,7 @@ it pulls the following:
 - Pascal MT+ 3.3 (http://www.cpm.z80.de/download/mt8633cp.zip)
 - cb86 2.0/2.1 and libraries (http://www.cpm.z80.de/download/cbasic86.zip) and (http://www.cpm.z80.de/download/cb86toys.zi)
 - M2CBASIC 1.4 (http://www.cpm.z80.de/download/m2cbasic.zip)
-- DR Personal Basic 1.2 (stored in `src/dr/basic.cmd`, recovered from https://datamuseum.dk/wiki/Bits:30002879; original 1.0 at http://www.cpm.z80.de/download/pbasic86.zip)
+- DR Personal Basic 1.2 (stored in `src/drtools/basic.cmd`, recovered from https://datamuseum.dk/wiki/Bits:30002879; original 1.0 at http://www.cpm.z80.de/download/pbasic86.zip)
 - masm, link, asm, exe2bin, hex2bin (local copies from https://github.com/microsoft/MS-DOS)
 - cmdtools — cmdinfo, bin2cmd, exe2cmd built natively from (https://github.com/tsupplis/cpm86-cmdtools)
 - nasm (https://www.nasm.us/pub/nasm/releasebuilds/3.02/nasm-3.02.tar.gz)
@@ -180,7 +231,9 @@ it pulls the following:
 - emu2-cpm86, a CP/M-86 enabled fork of emu2 (https://github.com/johnsonjh/emu2-cpm86), based on the upstream emu2 project (https://github.com/dmsc/emu2)
 - tnylpo (https://gitlab.com/gbrein/tnylpo.git)
 - PL/M-86 3.30 tools (http://www.retroarchive.org/dos/lang/PLM8086Tools.zip)
-- XLISP 1.1 (stored in `src/xlisp`, compiled from source using aztec42)
+- PL/I-86 1.0 (http://www.cpm.z80.de/download/pli86.zip)
+- XLISP 1.1 (https://github.com/tsupplis/cpm86-ports, compiled from source using aztec42)
+- Micro Focus Level II COBOL for CP/M-86 (https://www.roug.org/retrocomputing/languages/cobol/microfocus/LII-COBOL-CPM86.zip) — compiler (`cobol.cmd`), runtime (`run.cmd`), overlays and support files
 
 Clearing the directory is achieved by:
 ```
@@ -216,37 +269,40 @@ because this behavior does not match real CP/M-86, it's disabled by default and 
 env CPM86_EOF=1 cpm86 program.cmd
 ```
 
-This may be a next step: 
+This may be a next step:
 - automating pce, cpmtools
-- bootable/up-to-date CP/M-86 floppy ... 
+- bootable/up-to-date CP/M-86 floppy ...
 
 ## Docker image
 
-A Dockerfile is provided for this environment. To build the image from the docker directory, jusr run make, alternatively:
-```
-docker build --rm=true -t cpm86:latest -f Dockerfile .
-```
+A `Dockerfile` is provided for this environment.
 
-to user the created image, just ensure that the local path where the compilation happense ismounted properly:
+To build the container, *from the repository root*, run:
 
 ```
-docker run -it --rm -h cpm86 -v `pwd`:/work -w /work cpm86 pcdev_rasm86 helloa.a86
-docker run -it --rm -h cpm86 -v `pwd`:/work -w /work cpm86 aztec34_cc helloc.c
+docker build --progress=plain --rm=true -t cpm86:latest -f docker/Dockerfile .
+```
+
+to user the created image, just ensure that the local path where the compilation happens is mounted properly:
+
+```
+docker run -it --rm -h cpm86 -v "$(pwd -P)":/work -w /work cpm86 pcdev_rasm86 helloa.a86
+docker run -it --rm -h cpm86 -v "$(pwd -P)":/work -w /work cpm86 aztec34_cc helloc.c
 ```
 The only difference on the command line happens with \;
 ```
-pcdev_masm hellod \; 
+pcdev_masm hellod \;
 ```
 ... becomes ...
 ```
-docker run -it --rm -h cpm86 -v `pwd`:/work -w /work cpm86 pcdev_masm hellod '\\;' 
+docker run -it --rm -h cpm86 -v "$(pwd -P)":/work -w /work cpm86 pcdev_masm hellod '\\;'
 ```
 
 ## Using the tools
 
 Finally, a simple Makefile with a sample c, assembler for rasm86, assembler for asm86 is provided:
 ```
-./build_demo
+./test_crossdev
 ```
 
 ### Basic Programs
@@ -306,8 +362,7 @@ syntax. The most common options are:
 |---|---|
 | `$LD` | Search drive D for `.l86` runtime libraries |
 
-Drive A is always mapped to the CWD by both wrappers, so `.obj` files in the
-current directory are found automatically without needing `$OA`.
+This is not necessary with the wrappers.
 
 ```
 aztec42_cc helloc.c
@@ -325,7 +380,7 @@ cmdinfo helloc.cmd
 or with DR C 1.11 ...
 ```
 drccpm_cc -ohellodrc.obj hellodrc.c
-drccpm_link 'hellodrc.cmd=hellodrc.obj [$LD]'
+drccpm_link 'hellodrc.cmd=hellodrc.obj'
 cmdinfo hellodrc.cmd
 ```
 
@@ -342,7 +397,7 @@ always present. The startup is selected from the C library you link against:
 | `-lcl`  / `-lcld`  | MS-DOS large   | `lbegin.o`  |
 
 These startup objects are produced from the C libraries by `fetch_tools`
-(`src/fetch/buildstartups`). Without this, Aztec's single-pass `ln` only pulls
+(`src/fetch/cross_aztec_startups`). Without this, Aztec's single-pass `ln` only pulls
 the startup from the library on demand, so a program that references no libc
 symbol — e.g. `int main(void){ return 0; }` — would link with **no** startup and
 crash on exit, and a program that references the startup indirectly (e.g.
@@ -360,12 +415,6 @@ cmdinfo helloa.cmd
 ```
 
 ### Assembler Programs with asm86
-```
-cpm86_asm86 hellob.a86
-cpm86_gencmd hellob.h86
-cmdinfo hellob.cmd
-```
-or using the legacy CP/M-80 binaries via tnylpo:
 ```
 cpm_asm86 hellob.a86
 cpm_gencmd hellob.h86
@@ -414,6 +463,21 @@ equivalent); this is expected and the output `.a86` is complete and correct.
 
 ### Pascal Programs
 
+PolyPascal-86 V3.11 — integrated compiler and editor for CP/M-86.
+`ppcpm_ppas` is the standard floating-point version; `ppcpm_ppbs` is the BCD
+business variant (18 significant digits); `ppcpm_pp87` uses the 8087 co-processor.
+
+```
+ppcpm_ppas
+```
+
+The system is interactive: the editor opens first. Use the `COMPILE` command
+to compile the current buffer and `RUN` to execute the compiled program.
+`PPAS.HLP` and `PPAS.ERM` are automatically found on drive D alongside the
+binary.
+
+### Pascal MT+ Programs
+
 Pascal MT+ 3.3 — compiled to a CP/M-86 binary:
 ```
 drpmt_pc hellomt
@@ -425,23 +489,28 @@ cmdinfo hellomt.cmd
 
 `drfcpm_f77` handles both compiler passes internally (`f77.cmd` then
 `codegen.cmd`), cleaning up the `.cil`/`.cym` intermediates via a trap.
-`drfcpm_link` sets drive A to the CWD and drive D to `share/f7786cpm/`.
-The linker finds `.obj` files on drive A (CWD) and `.l86` runtime libraries
-on drive D via `[$LD]`. The `8087.sim` floating-point simulator must be
-copied into the CWD before linking — the linker picks it up automatically
-from the current directory without needing a special option.
+`drfcpm_link` automatically accesses `share/f77cpm/`.
+
 
 DR Fortran-77 4.0 — compiled to a CP/M-86 binary (small model):
 ```
-cp $(dirname $(which drfcpm_f77))/../share/f7786cpm/8087.sim .
 drfcpm_f77 hellof.f77
-drfcpm_link 'hellof.cmd=hellof [$LD]'
+drfcpm_link 'hellof.cmd=hellof
 cmdinfo hellof.cmd
 ```
 
-`8087.sim` must be present in the CWD before linking — the linker picks it
-up automatically. In the examples `Makefile` an `8087.sim` target copies it
-from `share/f7786cpm/` automatically as a dependency of `hellof.cmd`.
+### COBOL Programs
+
+Micro Focus Level II COBOL V2.1 for CP/M-86 — compile source (`.cbl`) to an
+intermediate bytecode file (`.int`), then execute with the runtime:
+
+```
+mfcobol_cc hellocbl.cbl
+mfcobol_run hellocbl.int
+```
+
+The compiler (`mfcobol_cc`) automatically stages its required overlay (`cobol`)
+into the current working directory and cleans it up via a trap on exit.
 
 ### PL/M-86 Programs
 ```
@@ -451,10 +520,19 @@ pcdev_linkcmd hellop=scd,hellop '[data[ori[0]]'
 cmdinfo hellop.cmd
 ```
 
+### PL/I-86 Programs
+
+DR PL/I-86 1.0 — compiled to a CP/M-86 binary:
+```
+drpli_pc hellopi
+drpli_link 'hellopi.cmd=hellopi'
+cmdinfo hellopi.cmd
+```
+
 ### XLISP Programs
 
 XLISP 1.1 is a small public-domain Lisp interpreter by David Betz, built from
-source in `src/xlisp` using the Aztec C 4.2 compiler. It supports a subset of
+source using the Aztec C 4.2 compiler. It supports a subset of
 Common Lisp including lists, symbols, integers, strings, lexical closures, and
 a simple object system.
 
