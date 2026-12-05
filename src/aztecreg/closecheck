@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+bin=$1
+source=$(pwd)
+work=$(mktemp -d "${TMPDIR:-/tmp}/azclose.XXXXXX")
+trap 'rm -rf "$work"' EXIT HUP INT TERM
+cp "$source/closec.c" "$source/closeinj.asm" "$work/"
+cd "$work"
+"$bin/aztec43_acc" -emu="$bin/emu2" -target=cpm86 -o test.cmd closec.c closeinj.asm
+output=$("$bin/emu2" test.cmd)
+printf '%s\n' "$output"
+printf '%s\n' "$output" | tr -d '\r' | grep -qx 'CLOSE ERROR PASS'

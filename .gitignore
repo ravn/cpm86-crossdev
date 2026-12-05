@@ -12,15 +12,26 @@ share/
 local/
 
 # ── Generated native binaries in bin/ ────────────────────────────────────────
-bin/emu2
+bin/emu2.built
+bin/emu2.alt
 bin/tnylpo
+bin/tnylpo-convert
 bin/nasm
 bin/upx
 bin/cmdinfo
+bin/cmdmod
 bin/bin2cmd
+bin/bin2asm
+bin/h862bin
 bin/exe2cmd
 bin/doscat
 bin/hexcom
+bin/ansi2kr
+bin/drpli_objfix
+bin/pc
+bin/crc
+bin/mlbr
+bin/mzchecksum
 
 # ── Build artefacts ──────────────────────────────────────────────────────────
 **/*.lock
@@ -37,6 +48,26 @@ bin/hexcom
 **/*.sym
 **/*.lst
 **/*.map
+**/*.prn
+**/*.hex
+
+# Add drc.err
+!**/drc.err
+
+# Leave MSC51 error files
+!src/mspackages/msc51/*.err
+
+# badgencm.h86 is a committed negative-test fixture, not a build artefact
+!examples/badgencm.h86
+
+# vendor package libs/objs are shipped package content, not build output
+!src/mspackages/**/*.lib
+!src/mspackages/**/*.obj
+!src/drpackages/**/*.lib
+!src/drpackages/**/*.r86
+!src/drpackages/**/*.obj
+!src/inteltools/**/*.lib
+!src/inteltools/**/*.obj
 
 # ── CP/M disk images ─────────────────────────────────────────────────────────
 **/hack*.img
@@ -52,6 +83,16 @@ bin/hexcom
 **/hello*.com
 **/hello*.exe
 **/hello*.bin
+**/math*.exe
+**/math*.cmd
+**/ovr*.cmd
+**/ovr*.exe
+**/ovr*.rsm
+**/ovr*.ovr
+**/upx*.cmd
+**/upx*.exe
+**/lzexe*.exe
+**/exepk*.exe
 examples/*.prt
 examples/*.prn
 examples/hellod.a
@@ -60,11 +101,28 @@ examples/pastemp.tok
 examples/comndata.*
 examples/8087.sim
 examples/hellocvt.cb
-examples/hello80.a86
+examples/hello86.a86
 examples/*.int
+examples/*.out
+examples/*.out.raw
+examples/*.old
 
-src/xlisp/xlisp.cmd
+src/aztecreg/*.com
+src/aztecreg/*.cmd
+src/aztecreg/*.exe
+
 src/cpmtest/*.out
 src/cpmtest/*.cmd
 src/cpmtest/*.obj
+src/cpmtest/*.exe
+src/cpmtest/*.com
+
+src/ansi2kr/ansi2kr
+src/ansi2kr/*.cmd
+src/ansi2kr/*.obj
+
+src/drbasic/basic.cmd
+
+docs/**/*.cmd
+docs/**/*-plan.md
 

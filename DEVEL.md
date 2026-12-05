@@ -18,22 +18,26 @@ cpm86-crossdev/
 │   │   ├── cross_aztec34      # download-only fetcher example
 │   │   ├── native_emu2        # git-clone + build fetcher example
 │   │   └── …
-│   ├── aztec42-patch/   # patches applied during the aztec42 build step
+│   ├── aztec43-patch/   # one original-source runtime.patch and build recipes
+│   ├── aztec34-patch/   # binary patches for the 3.4 compiler and bundled emulator
+│   ├── aztec43-acc/     # portable Unix/DOS Aztec driver foundation and design
+│   ├── drpackages/      # DR C, F77, PL/I, Pascal MT+, CB86 packages (stored in-tree)
 │   ├── drtools/         # DR Personal Basic binary (stored in-tree)
 │   ├── mstools/         # Microsoft tools stored in-tree
-│   ├── patch/           # binary patch scripts for cpm86.exe, aztec34 cpp
+│   ├── ansi2kr/         # ANSI C to K&R converter source & Makefile
 │   ├── tools/           # native helper tools (doscat, hexcom) built by make
 │   ├── turbo/           # Turbo Pascal binary/data files stored in-tree
 ├── archive/             # download cache + build trees for native tools (never removed by clear_tools)
 │   ├── emu2/            # emu2-cpm86 source (cloned once, .git stripped)
 │   ├── tnylpo/          # tnylpo source (cloned once, .git stripped)
 │   ├── cmdtools/        # cpm86-cmdtools source (cloned once, .git stripped)
+│   ├── aztec43/         # preserved runtime sources, build tools, libraries and state
 │   ├── nasm/            # nasm source (extracted from tarball)
 │   ├── upx/             # upx source (extracted from tarball)
 │   └── *.zip / *.tar.gz / …  # downloaded archives
 ├── share/               # staged tool trees consumed by wrappers (gitignored)
 │   ├── aztec34/         # Aztec C 3.4 — bin/ lib/ include/
-│   ├── aztec42/         # Aztec C 4.2 — bin/ lib/ include/
+│   ├── aztec43/         # Aztec C 4.2 — bin/ lib/ include/
 │   ├── cpm/             # CP/M-80 and CP/M-86 .com/.cmd binaries
 │   ├── pcdev/           # DOS tools (.exe/.com)
 │   ├── emu/             # cpm86.exe emulator image
@@ -57,11 +61,17 @@ cpm86-crossdev/
 │   ├── exe2cmd          # compiled native binary (gitignored)
 │   ├── doscat           # compiled native binary (gitignored)
 │   ├── hexcom           # compiled native binary (gitignored)
-│   └── aztec42_cc       # shell wrapper (tracked in git)
+│   ├── ansi2kr          # compiled native binary (gitignored)
+│   └── aztec43_cc       # shell wrapper (tracked in git)
 │   └── …               # all other shell wrappers (tracked in git)
 ├── local/               # user scratch area (gitignored)
 └── examples/            # sample source files
 ```
+
+The [acc driver design](src/aztec43-acc/design.md) documents the proposed
+portable Unix/DOS driver using C4 views, Mermaid diagrams, and a detailed
+single-dash interface-to-Aztec mapping. The current project is a buildable
+foundation, not yet a replacement for the compiler/linker wrappers.
 
 `fetch_tools` runs every fetcher in `src/fetch/` in a fixed order.  Each
 fetcher receives `$root` (the absolute project root) and the `fetch_get`
@@ -88,9 +98,34 @@ tool (run under an emulator) or builds a native host binary:
 | `cross_` | Downloads/stages a cross-development tool into `share/` — runs under emu2 or tnylpo at build time | `cross_aztec34`, `cross_drtools`, `cross_turbo` |
 | `native_` | Clones or downloads source and compiles a native host binary into `bin/` | `native_emu2`, `native_nasm`, `native_tnylpo` |
 
-Some fetchers do both (e.g. `cross_aztec42_build` downloads the archive *and*
-builds native support tools from source); name them after their primary purpose
-and add a `_build` suffix when the build step is distinct from the download.
+`cross_aztec34` stages and patches the 3.4 distribution, extracts its startup
+objects, and removes the explicitly excluded utilities and compiler backups.
+Patch completion is recorded in `archive/aztec34/patched` because the backup
+files are no longer retained in share.
+
+`cross_aztec43` is the single download/import, unpack, patch, build, and
+install entry point. It preserves runtime sources, original tools, and
+patch/build markers under `archive/aztec43`, imports legacy source/header
+edits before cleanup, and adds DOS11.ARC from the cached 3.4 distribution.
+It applies the compiler batch-mode fix and the single `runtime.patch`,
+then builds all libraries using the wrappers with
+`AZTEC43_ROOT="$root/archive/aztec43"`. This override selects the toolchain
+root consistently for compiler, assembler, linker, and object/library tools;
+normal wrapper use still defaults to `share/aztec43`.
+Startup extraction is included in this fetcher and runs against the build tree.
+
+Only `bin/`, `include/`, and `lib/` are published into `share/aztec43`.
+The explicitly excluded tools are listed in the patch recipe; remaining
+development/interop tools are retained. The final directory has no source
+tree, compiler backup, or build markers. A failed build leaves the existing
+installation in place. `clear_tools` removes the installed share tree but
+preserves the archive build tree for offline reinstallation.
+`cross_aztec52_upgrade` is unchanged and remains outside the default flow.
+There are only two active Aztec fetchers: `cross_aztec34` and `cross_aztec43`.
+Both are sourced by `fetch_tools`, have no command-line interface, and
+include their own startup extraction. There is no separate build/startup fetcher.
+The rebuild command and regression targets are in the
+[Aztec patch recipe](src/aztec43-patch/README.md).
 
 ---
 
@@ -116,7 +151,7 @@ echo INF: Checking <Tool Name> <version> ...
 if [ ! -f "$root/share/<share-subdir>/<sentinel-file>" ]; then
     fetch_get "<URL>"            # downloads to archive/<basename> if needed
 
-    tmp="$root/share/temp-<toolname>"
+    tmp="$root/archive/temp-<toolname>"
     rm -rf "$tmp"
     mkdir -p "$tmp"
     trap 'rm -rf "$tmp"' EXIT
@@ -133,7 +168,7 @@ fi
 ```
 
 Key points:
-- Use a **private staging directory** (`temp-<toolname>`) so that a `cp` failure
+- Use a **private staging directory** in `archive/` (`$root/archive/temp-<toolname>`) so that a `cp` failure
   mid-way leaves no partial state under `share/`.  The `trap` ensures cleanup on
   any error.
 - Use **absolute paths** (`$root/share/...`) throughout — never `cd` to a
@@ -189,7 +224,7 @@ fi
 | Follow the naming convention | Name the file `cross_<toolname>` for emulated tools, `native_<toolname>` for host-compiled binaries. |
 | Always guard with a sentinel | Wrap every action in `if [ ! -f ... ]` or `if [ ! -d ... ]` so re-running `fetch_tools` is idempotent. |
 | Use absolute paths | Always use `$root/share/...`, `$root/bin/...`, etc.  Never `cd` to a directory and then use relative paths — the fetcher runs in an isolated subshell and relative paths are fragile. |
-| Use a staging temp dir for unzip/tar | Extract into `$root/share/temp-<toolname>`, copy what you need, then `rm -rf` it.  Guard with `trap 'rm -rf "$tmp"' EXIT` so partial state is cleaned on error. |
+| Use a staging temp dir for unzip/tar | Extract into `$root/archive/temp-<toolname>`, copy what you need, then `rm -rf` it.  Guard with `trap 'rm -rf "$tmp"' EXIT` so partial state is cleaned on error. |
 | Use `fetch_get` for every download | Never call `wget` or `curl` directly.  `fetch_get` handles the `archive/` cache and the `ARCHIVE_FIRST` offline mode automatically. |
 | Stage into `share/<subdir>/` | Never install files directly into `bin/`.  Wrappers resolve paths to `share/` at runtime. |
 | `chmod 644` after staging | `fetch_tools` does a final `chmod a-w` pass over all of `share/` so the sentinel check (`[ ! -f ... ]`) stays reliable. |
@@ -266,9 +301,9 @@ directory (`CCTEMP`).
 
 ```sh
 #!/bin/sh
-prog=`basename $0 | sed -e 's/aztec42_//g'`.exe
+prog=`basename $0 | sed -e 's/aztec43_//g'`.exe
 emu2=`dirname $0`/emu2
-EMU2_DRIVE_D="`dirname $0`/../share/aztec42"
+EMU2_DRIVE_D="`dirname $0`/../share/aztec43"
 export EMU2_DRIVE_D
 if [ -z "$TMPDIR" ]; then
     TMPDIR="/tmp/emu2-`id -u`"
@@ -282,7 +317,7 @@ export EMU2_PROGNAME
   CCTEMP="E:\\TEMP\\"
 ```
 
-Examples: [`bin/aztec42_cc`](bin/aztec42_cc), [`bin/aztec34_cc`](bin/aztec34_cc).
+Examples: [`bin/aztec43_cc`](bin/aztec43_cc), [`bin/aztec34_cc`](bin/aztec34_cc).
 
 ---
 
@@ -311,8 +346,8 @@ if [ -z "$*" ]; then
 fi
 ```
 
-Examples: [`bin/drpmt_pc`](bin/drpmt_pc), [`bin/drpmt_asm`](bin/drpmt_asm),
-[`bin/drpmt_link`](bin/drpmt_link), [`bin/drpli_pc`](bin/drpli_pc),
+Examples: [`bin/drpmtcpm_pc`](bin/drpmtcpm_pc), [`bin/drpmtcpm_asm`](bin/drpmtcpm_asm),
+[`bin/drpmtcpm_link`](bin/drpmtcpm_link), [`bin/drplicpm_pc`](bin/drplicpm_pc),
 [`bin/m2cb_cvt`](bin/m2cb_cvt).
 
 ---
@@ -401,7 +436,7 @@ exit $rc
 ```
 
 Examples: [`bin/drccpm_cc`](bin/drccpm_cc) (DR C two-pass compiler),
-[`bin/drfcpm_f77`](bin/drfcpm_f77) (DR Fortran-77 two-pass compiler).
+[`bin/drfcpm_fc`](bin/drfcpm_fc) (DR Fortran-77 two-pass compiler).
 
 ---
 
@@ -492,4 +527,3 @@ investigating emulator bugs or adding new BDOS support.
 | FCB layout (offset table) | https://www.seasip.info/Cpm/fcb.html |
 | CP/M file formats (OMF-86, SYM, …) | https://www.seasip.info/Cpm/formats.html |
 | Last-record byte count (`r2`) | https://www.seasip.info/Cpm/bytelen.html |
-

@@ -1,23 +1,28 @@
-AS=aztec34_as
-CC=aztec34_cc
-AR=aztec34_lib
-CFLAGS=-I. +F -B +0 -D__CPM86__
+CFLAGS=-I. +F +0 -D__CPM86__
+DCFLAGS=-I. +F +0 -D__DOS__
 STRIP=aztec34_sqz
 LDFLAGS=-lc86
-LD=aztec34_link
-ACC=aztec42_cc
-ALD=aztec42_link
+DLDFLAGS=-ld11
+MLDFLAGS=-lm -lc86
+DMLDFLAGS=-lm -ld11
+CC=aztec43_acc
+LD=aztec43_acc
 LINK86=pcdev_linkcmd
 RASM86=pcdev_rasm86
 ASM86=cpm86_asm86
+ASM80=cpm_asm80
 GENCMD=cpm86_gencmd
 BIN2CMD=bin2cmd
+HEXCOM=hexcom
 EXE2BIN=pcdev_exe2bin
 CMDINFO=cmdinfo
 CBLINK=drcbcpm_link
-BC=drcbcpm_bc
-NASM=nasm
+CBBC=drcbcpm_bc
+NASM=nasm -O0
 MASM=pcdev_masm
+SCPASM=pcdev_asm
+SCPHEX2BIN=pcdev_hex2bin
+SCPTRANS=pcdev_trans
 LINK=pcdev_link
 PLM86=intel_plm86
 IASM86=intel_asm86
@@ -26,179 +31,460 @@ BASIC=cpm86_basic
 M2CB=m2cb_cvt
 XLT86=cpm_xlt86
 EMU2=emu2
+TNYLPO=tnylpo
 CPM86=cpm86
 DRCCC=drccpm_cc
-F77=drfcpm_f77
-PMT=drpmt_pc
-PMTLINK=drpmt_link
+CBAS86=cpm86_cbas
+CRUN86=cpm86_crun
+F77=drfcpm_fc
+F77LINK=drfcpm_link
+RATFOR=drfcpm_fc -e
+PMT=drpmtcpm_pc
+PMTLINK=drpmtcpm_link
+TPC=cpm86_tp3
+TPD=pcdev_tp3
 XLISP=cpm86_xlisp
-PLI=drpli_pc
-PLILINK=drpli_link
+PLI=drplicpm_pc
+PLILINK=drplicpm_link
 COBOL=mfcobol_cc
 COBRUN=mfcobol_run
-TOOLS=helloa.cmd helloab.cmd hellob.cmd helloc.cmd hellod.cmd hellon.cmd hellor.cmd \
-	helloans.cmd hellop.cmd hellodrc.cmd hellof77.cmd hellopmt.cmd hellocvt.cmd \
-	hello80.cmd hellocbl.int hellopli.cmd
+GWBASIC=pcdev_gwbasic
+LZEXE=pcdev_lzexe
+EXEPACK=pcdev_exepack
+UPX=pcdev_upx --8086
+MSCCL=msc5_cl
+MSCLINK=msc5_link
+MSOMC1=msc1_mc1
+MSOMC2=msc1_mc2
+MSOLINK=msc1_link
+
+
+ASM86_CMDS=hellob.cmd hello801.cmd hello86.cmd
+RASM86_CMDS=helloa.cmd helloab.cmd hello802.cmd
+ASM_CMDS=hellomas.cmd hellonas.cmd hello803.cmd hello804.cmd hellot86.com
+AZTEC_CMDS=helloazc.cmd helloaza.cmd helloaz7.cmd upxaz7.cmd hello802.cmd mathazc.cmd \
+    helloazd.exe mathazd.exe upxazd.exe ovraza.cmd ovrfunc1.ovr ovrfunc2.ovr \
+    ovrazd.exe ovrfnd1.ovr ovrfnd2.ovr
+DRC_CMDS=hellodrc.cmd hellodra.cmd hellodr7.cmd upxdrc.cmd upxdra.cmd upxdr7.cmd mathdrc.cmd
+BASIC_CMDS=hellocbs.cmd hellocvt.cmd hellocba.int
+MSC_CMDS=hellomsc.exe hellomso.exe exepkmsc.exe lzexemsc.exe upxmsc.exe
+PLM_CMDS=helloplm.cmd
+PLI_CMDS=hellopli.cmd upxpli.cmd
+COBOL_CMDS=hellocbl.int
+F77_CMDS=hellof77.cmd hellopmt.cmd upxpli.cmd
+RATFOR_CMDS=hellortf.cmd
+PASCAL_CMDS=hellopmt.cmd hellotpc.cmd hellotpd.com
+
+8086_CMDS=$(RASM86_CMDS) $(ASM86_CMDS) $(ASM86_CMDS) $(ASM_CMDS) \
+    $(AZTEC_CMDS) $(DRC_CMDS) $(MSC_CMDS) $(BASIC_CMDS) \
+    $(PLM_CMDS) $(PLI_CMDS) $(COBOL_CMDS) $(PASCAL_CMDS) $(F77_CMDS) $(RATFOR_CMDS)
+8080_CMDS:=hello80.com
 
 all: binaries
 
-binaries: $(TOOLS) 
+binaries: $(8086_CMDS) $(8080_CMDS) 
 
-hellon.cmd: hellon.bin
+ovraza.cmd: ovrmain.o
+	rm -f ovraza.cmd ovraza.rsm
+	$(CC) -target=cpm86 \
+	    -overlay-root=1020,a00 ovrmain.o -o ovraza.cmd
+	$(CMDINFO) ovraza.cmd
+
+ovraza.rsm: ovraza.cmd
+	@test -s $@
+
+ovrmain.o: ovrmain.c
+	$(CC) -target=cpm86 -c $<
+
+ovrfunc1.ovr: ovrfunc1.o ovraza.rsm
+	$(CC) -target=cpm86 \
+	    -overlay=ovraza.rsm $< -o $@
+
+ovrfunc1.o: ovrfunc1.c
+	$(CC) -target=cpm86 -c $<
+
+ovrfunc2.ovr: ovrfunc2.o ovraza.rsm
+	$(CC) -target=cpm86 \
+	    -overlay=ovraza.rsm $< -o $@
+
+ovrfunc2.o: ovrfunc2.c
+	$(CC) -target=cpm86 -c $<
+
+# DOS 2 build of the overlay example: ovrmain.c loads ovrfnd1/ovrfnd2
+# when compiled with -target=dos2 (__MSDOS__).
+ovrazd.exe: ovrmaind.o
+	rm -f ovrazd.exe ovrazd.rsm
+	$(CC) \
+	    -overlay-root=1020,a00 ovrmaind.o -o ovrazd.exe
+
+ovrazd.rsm: ovrazd.exe
+	@test -s $@
+
+ovrmaind.o: ovrmain.c
+	$(CC) -target=dos2 -c $< -o $@
+
+ovrfnd1.ovr: ovrfnd1.o ovrazd.rsm
+	$(CC) -target=dos2 \
+	    -overlay=ovrazd.rsm $< -o $@
+
+ovrfnd1.o: ovrfunc1.c
+	$(CC) -target=dos2 -c $< -o $@
+
+ovrfnd2.ovr: ovrfnd2.o ovrazd.rsm
+	$(CC) -target=dos2 \
+	    -overlay=ovrazd.rsm $< -o $@
+
+ovrfnd2.o: ovrfunc2.c
+	$(CC) -target=dos2 -c $< -o $@
+
+hellocba.int: hellocba.bas
+	$(CBAS86) $<
+
+upxaz7.cmd: helloaz7.cmd
+	cp $< $@
+	$(UPX) $@
+
+	
+upxazd.exe: helloazd.exe
+	cp $< $@
+	$(UPX) $@
+
+upxpli.cmd: hellopli.cmd
+	cp $< $@
+	$(UPX) $@
+
+upxdra.cmd: hellodra.cmd
+	cp $< $@
+	$(UPX) $@
+
+upxdrc.cmd: hellodrc.cmd
+	cp $< $@
+	$(UPX) $@
+
+upxdr7.cmd: hellodr7.cmd
+	cp $< $@
+	$(UPX) $@
+
+upxmsc.exe: hellomsc.exe
+	cp $< $@
+	$(UPX) $@
+
+exepkmsc.exe: hellomsc.exe
+	$(EXEPACK) $< $@
+
+lzexemsc.exe: hellomsc.exe
+	cp $< $@
+	$(LZEXE) $@
+
+hellomso.exe: hellomso.obj
+	$(MSOLINK) c.obj $<,$@,,d:mc \;
+
+hellomso.obj: hellomso.c
+	$(MSOMC1) $< 
+	$(MSOMC2) $< 
+
+hellomsc.exe: hellomsc.obj
+	$(MSCLINK) $<,$@ \;
+
+hellomsc.obj: hellomsc.c
+	$(MSCCL) -c $@ $< 
+
+helloab.cmd: helloab.obj
+	$(LINK86) $@=$(basename $<) '[cod[ori[0]],dat[ori[0],max[0]]]'
+	$(CMDINFO) $@
+
+hello801.cmd: hello801.h86
+	$(GENCMD) $< 8080
+	$(CMDINFO) $@
+  
+hello802.cmd: hello802.obj
+	$(LINK86) $@=$(basename $<) '[cod[ori[0]],dat[ori[0],max[0]]]'
+	$(CMDINFO) $@
+
+hello803.cmd: hello803.exe
+	$(EXE2BIN) $< hello803.bin
+	$(BIN2CMD) hello803.bin $@
+	$(CMDINFO) $@
+
+hello803.exe: hello803.obj
+	$(LINK) $< \;
+
+hello803.obj: hello803.asm
+	$(MASM) $(basename $@),$(basename $@)\;
+	[ -f $@ ]
+
+hello804.cmd: hello804.bin
 	$(BIN2CMD) $< $@
-	ls -l $@
 	$(CMDINFO) $@
 
-hellod.cmd: hellod.exe
-	$(EXE2BIN) $< hellod.bin
-	$(BIN2CMD) hellod.bin $@
-	ls -l $@
-	$(CMDINFO) $@
-
-hellor.cmd: hellor.cb
-	$(BC) hellor.cb
-	$(CBLINK) hellor 
-	ls -l $@
-	$(CMDINFO) $@
-
-hellod.exe: hellod.obj
-	$(LINK) hellod \;
-
-hellon.bin: hellon.asm
+hello804.bin: hello804.asm
 	$(NASM) $< -fbin -o $@
 
-hellod.obj: hellod.asm
-	$(MASM) hellod \;
+hellocbs.cmd: hellocbs.obj
+	$(CBLINK) $@=$(basename $<)
+	$(CMDINFO) $@
+
+hellomas.cmd: hellomas.exe
+	$(EXE2BIN) $< hellomas.bin
+	$(BIN2CMD) hellomas.bin $@
+	$(CMDINFO) $@
+
+hellomas.exe: hellomas.obj
+	$(LINK) $< \;
+
+hellomas.obj: hellomas.asm
+	$(MASM) $(basename $@),$(basename $@)\;
+	[ -f $@ ]
+
+hellonas.cmd: hellonas.bin
+	$(BIN2CMD) $< $@
+	$(CMDINFO) $@
+
+hellonas.bin: hellonas.asm
+	$(NASM) $< -fbin -o $@
 
 hellob.cmd: hellob.h86
-	$(GENCMD) $^ 8080
-	ls -l $@
+	$(GENCMD) $< 8080
+	$(CMDINFO) $@
+  
+helloazd.exe: helloaza.c
+	$(LD) -target=dos1 $< -o $@
+
+helloaza.cmd: helloaza.c
+	$(LD) -target=cpm86 $< -o $@
 	$(CMDINFO) $@
 
-helloans.cmd: helloans.c
-	$(ACC) $(CFLAGS) $<
-	$(ALD) -o $@ helloans.o $(LDFLAGS)
-	ls -l $@
+mathazd.exe: mathazc.c
+	$(LD) -target=dos1 $< -lm -o $@
+
+mathazc.cmd: mathazc.c
+	$(LD) -target=cpm86 $< -lm -o $@
 	$(CMDINFO) $@
 
-helloc.cmd: helloc.o
-	$(LD) -o $@ $^ $(LDFLAGS)
-	ls -l $@
+helloaz7.cmd: helloaz7.c
+	$(LD) -target=cpm86 $< -lm -o $@
 	$(CMDINFO) $@
 
-%.cmd: %.obj
-	$(LINK86) $* '[$$sz]'
-	ls -l $@
+helloazc.cmd: helloazc.c
+	$(LD) -target=cpm86 $< -o $@
 	$(CMDINFO) $@
 
-%.cmd: %.obj
-	$(LINK86) $* '[$$sz]'
-	ls -l $@
+hellof77.cmd: hellof77.obj
+	$(F77LINK) '$@=$<'
 	$(CMDINFO) $@
 
-%.h86: %.a86
-	$(ASM86) $<
-	ls -l $@
+hellortf.cmd: hellortf.obj
+	$(F77LINK) '$@=$<'
+	$(CMDINFO) $@
 
-%.obj: %.a86
-	$(RASM86) $< $$ pz sz
-	ls -l $@
+hellortf.obj: hellortf.r
+	$(RATFOR) $<
+	[ -f $@ ]
 
-%.o: %.c
-	$(CC) $(CFLAGS) $<
-	$(STRIP) $@
-
-hellof77.cmd: hellof77.f77
-	$(F77) hellof77.f77
-	drfcpm_link 'hellof77.cmd=hellof77'
-	ls -l $@
+hellodrc.cmd: hellodrc.obj
+	drccpm_link '$@=$<'
 	$(CMDINFO) $@
 
 hellodrc.obj: hellodrc.c
-	$(DRCCC) -o$@ hellodrc.c
+	$(DRCCC) -v4 -o$@ -l$(@:.obj=.lst) hellodrc.c
 
-hellodrc.cmd: hellodrc.obj
-	drccpm_link 'hellodrc.cmd=hellodrc.obj'
-	ls -l $@
+hellodra.cmd: hellodra.obj
+	drccpm_link '$@=$(basename $<)'
 	$(CMDINFO) $@
 
-hellocvt.cmd: hellocvt.cb
-	$(BC) hellocvt.cb
-	$(CBLINK) hellocvt
+hellodra.obj: hellodra.c
+	$(DRCCC) -v4 -e -o$@ -l$(@:.obj=.lst) $<
+
+mathdrc.cmd: mathdrc.obj
+	drccpm_link '$@=$(basename $<)'
+	$(CMDINFO) $@
+
+mathdrc.obj: mathdrc.c
+	$(DRCCC) -v4 -e -o$@ -l$(@:.obj=.lst) $<
+
+hellodr7.cmd: hellodr7.obj
+	drccpm_link '$@=$(basename $<)'
+	$(CMDINFO) $@
+
+hellodr7.obj: hellodr7.c
+	$(DRCCC) -v4 -e -o$@ -l$(@:.obj=.lst) $<
+
+hellocvt.cmd: hellocvt.obj
+	$(CBLINK) $@=$(basename $<)
 
 hellocvt.cb: hellomsb.bas
-	$(M2CB) hellomsb.bas
-	mv hellomsb.cb hellocvt.cb
+	$(M2CB) $<
+	mv $(<:.bas=.cb) $@
 
 hellopmt.r86: hellopmt.pas
-	$(PMT) hellopmt
-	ls -l $@
+	$(PMT) $<
+	[ -f $@ ]
 
 hellopmt.cmd: hellopmt.r86
-	$(PMTLINK) hellopmt.cmd=hellopmt,p:paslib/s
-	ls -l $@
+	$(PMTLINK) $@=$(basename $<),p:paslib/s
 	$(CMDINFO) $@
+
+hellotpc.cmd: hellotp.pas
+	rm -f hellotp.cmd
+	$(TPC) -cc $<
+	test -s hellotp.cmd
+	mv hellotp.cmd $@
+	$(CMDINFO) $@
+
+hellotpd.com: hellotp.pas
+	rm -f hellotp.com
+	$(TPD) -cc $<
+	test -s hellotp.com
+	mv hellotp.com $@
+
+helloplm.cmd: helloplm.obj scd.obj
+	$(LINK86) $@=scd,helloplm '[data[ori[0]]'
+	$(CMDINFO) $@
+
+helloplm.obj: helloplm.plm
+	$(PLM86) $< debug 'optimize(3)'
+	[ -f $@ ]
 
 scd.obj: scd.a86
-	$(IASM86) scd.a86
-
-hellop.obj: hellop.plm
-	$(PLM86) hellop.plm debug 'optimize(3)'
-	ls -l $@
-
-hellop.cmd: hellop.obj scd.obj
-	$(LINK86) hellop=scd,hellop '[data[ori[0]]'
-	ls -l $@
-	$(CMDINFO) $@
-
-hellopli.obj: hellopli.pli
-	$(PLI) hellopli
-	ls -l $@
+	$(IASM86) $<
 
 hellopli.cmd: hellopli.obj
-	$(PLILINK) 'hellopli.cmd=hellopli'
-	ls -l $@
+	$(PLILINK) '$@=$(basename $<)'
 	$(CMDINFO) $@
 
-hello80.a86: hello80.asm
+hellot86.com: hellot86.hex
+	$(SCPHEX2BIN) $(basename $<).
+
+hellot86.hex: hellot86.asm
+	$(SCPASM) $(basename $<).aaz
+	[ -f $@ ]
+
+hellot86.asm: hellot86.z80
+	$(SCPTRANS) $< 
+	[ -f $@ ]
+
+hello80.com: hello80.hex
+	$(HEXCOM) $<
+
+hello80.hex: hello80.asm
+	$(ASM80) $(basename $<)
+	[ -f $@ ]
+
+hello86.a86: hello80.asm
 	$(XLT86) hello80 < /dev/null
-	ls -l $@
+	doscat hello80.a86 | sed -e 's/asm 8080/asm 8086/g' > hello86.a86
+	rm -f hello80.a86
+	[ -f $@ ]
 
-hello80.cmd: hello80.h86
+hello86.cmd: hello86.h86
 	$(GENCMD) $< 8080
-	ls -l $@
 	$(CMDINFO) $@
-
-test: emu2-test cpm86-test
-	@echo "--------- TEST: mbasic hellomsb.bas"
-	$(MBASIC) hellomsb.bas
-	@echo "--------- TEST: basic hellopba.bas"
-	$(BASIC) < hellopba.bas
-	@echo "--------- TEST: hello.lsp"
-	$(XLISP) hello.lsp
-	@echo "--------- TEST: cobol hellocbl.cbl"
-	$(COBRUN) hellocbl.int
-
-emu2-test: binaries
-	@for cmd in $(TOOLS); do \
-	    echo "--------- CPM86 TEST: $$cmd"; \
-	    EMU2_DRIVE_C=. $(CPM86) $$cmd || echo "--------- ERROR with $$cmd"; \
-	done
-
-cpm86-test: binaries
-	@for cmd in $(TOOLS); do \
-	    echo "--------- EMU2 TEST: $$cmd"; \
-	    EMU2_DRIVE_C=. $(EMU2) ./$$cmd || echo "--------- ERROR with $$cmd"; \
-	done
 
 hellocbl.int: hellocbl.cbl
 	$(COBOL) hellocbl.cbl
-	ls -l $@
+	[ -f $@ ]
+
+%.cmd: %.obj
+	$(LINK86) $@=$(basename $<) '[$$sz]'
+	$(CMDINFO) $@
+
+%.obj: %.cb
+	$(CBBC) $<
+	[ -f $@ ]
+
+%.h86: %.a86
+	$(ASM86) $<
+	[ -f $@ ]
+
+%.obj: %.a86
+	$(RASM86) $< $$ pz sz
+	[ -f $@ ]
+
+%.o: %.c
+	$(CC) $(CFLAGS) $<
+
+%.obj: %.f77
+	$(F77) $<
+	[ -f $@ ]
+
+%.obj: %.pli
+	$(PLI) $<
+	[ -f $@ ]
+
+test: 
+	$(MAKE) test-8086
+	$(MAKE) test-8080
+	$(MAKE) test-lbr
+	$(MAKE) test-misc
+	$(MAKE) test-negative
+
+test-lbr:
+	sh test_lbr
+
+test-misc:
+	sh test_misc
+
+test-negative:
+	@echo "--------- NEG TEST: cpm86_asm86 badasm86.a86 (expect failure, badasm86.h86 removed)"
+	@rm -f badasm86.h86 badasm86.lst badasm86.sym
+	@if $(ASM86) badasm86.a86; then \
+		echo "--------- ERROR: cpm86_asm86 badasm86.a86 unexpectedly succeeded"; exit 1; \
+	fi
+	@if [ -f badasm86.h86 ]; then \
+		echo "--------- ERROR: badasm86.h86 was not removed after a failed assembly"; exit 1; \
+	fi
+	@echo "--------- NEG TEST: cpm86_gencmd badgencm.h86 (expect failure, badgencm.cmd removed)"
+	@rm -f badgencm.cmd
+	@if $(GENCMD) badgencm.h86; then \
+		echo "--------- ERROR: cpm86_gencmd badgencm.h86 unexpectedly succeeded"; exit 1; \
+	fi
+	@if [ -f badgencm.cmd ]; then \
+		echo "--------- ERROR: badgencm.cmd was not removed after a failed gencmd run"; exit 1; \
+	fi
+
+test-asm86: $(ASM86_CMDS)
+	sh test_emu2 $(ASM86_CMDS)
+
+test-rasm86: $(RASM86_CMDS)
+	sh test_emu2 $(RASM86_CMDS)
+
+test-msc: $(MSC_CMDS)
+	sh test_emu2 $(MSC_CMDS)
+
+test-pli: $(PLI_CMDS)
+	sh test_emu2 $(PLI_CMDS)
+
+test-plm: $(PLM_CMDS)
+	sh test_emu2 $(PLM_CMDS)
+
+test-basic: $(BASIC_CMDS)
+	sh test_emu2 $(BASIC_CMDS)
+
+test-drc: $(DRC_CMDS)
+	sh test_emu2 $(DRC_CMDS)
+
+test-pascal: $(PASCAL_CMDS)
+	sh test_emu2 $(PASCAL_CMDS)
+
+test-aztec: $(AZTEC_CMDS)
+	sh test_emu2 $(AZTEC_CMDS)
+
+test-asm: $(ASM_CMDS)
+	sh test_emu2 $(ASM_CMDS)
+
+test-8086: $(8086_CMDS)
+	sh test_emu2 $(8086_CMDS)
+
+test-8080: $(8080_CMDS) 
+	sh test_tnylpo $(8080_CMDS)
 
 clean:
-	$(RM) *.prt *.prn *.o *.h86 *.log *.sym *.prn *.lst *.obj *.r86 *.bin *.lin \
-		  *.mp2 *exe *.map *.err *.int \
-	      ctemp.tok pastemp.tok hellod.a 8087.sim hellocvt.cb hellomsb.cb \
-	      hello80.a86 \
-	      $(TOOLS)
-
+	$(RM) *.ovr *.rsm .prt *.prn *.o *.log *.sym *.prn *.lst *.obj *.r86 *.bin *.lin \
+		  *.mp2 *exe *.map *.err *.int *.prn *.hex *.out *.raw *.com \
+	      ctemp.tok pastemp.tok hellomas.a 8087.sim hellocvt.cb hellomsb.cb \
+	      hello86.a86 \
+	      badasm86.cmd badgencm.cmd \
+	      $(8086_CMDS) $(8080_CMDS)
+	@for f in *.h86; do \
+		case "$$f" in badgencm.h86) ;; *) rm -f "$$f" ;; esac; \
+	done

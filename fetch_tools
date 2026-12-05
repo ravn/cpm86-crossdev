@@ -83,6 +83,42 @@ test -d "/usr/pkg/gnu/bin" && {
 
 ################################################################################
 
+test -d "/usr/pkg/bin" && {
+  export PATH="/usr/pkg/bin:${PATH:-}"
+}
+
+################################################################################
+
+# On FreeBSD, always ensure /usr/local/bin comes first in PATH if existing
+
+test "$(uname -s 2> /dev/null)" = "FreeBSD" && {
+  test -d "/usr/local/bin" && {
+    export PATH="/usr/local/bin:${PATH:-}"
+  }
+}
+
+################################################################################
+
+# Prefer gmake if available and MAKE is unset
+
+test -z "${MAKE:-}" && {
+  command -v "gmake" > /dev/null 2>&1 && {
+    export MAKE="$(command -v gmake)"
+  }
+}
+
+################################################################################
+
+# Prefer gpatch if available and PATCH is unset
+
+test -z "${PATCH:-}" && {
+  command -v "gpatch" > /dev/null 2>&1 && {
+    export PATCH="$(command -v gpatch)"
+  }
+}
+
+################################################################################
+
 test -z "${CC:-}" && {
   CC=$(command -v cc 2> /dev/null || \
        command -v gcc 2> /dev/null || \
@@ -97,17 +133,57 @@ export FIND_COMMAND_FATAL=1
 find_command \
     "${MAKE:-make}" \
     "${CC:?}" \
-    "bash" \
     "cmake" \
     "dos2unix" \
     "git" \
     "gzip" \
-    "patch" \
+    "${PATCH:-patch}" \
     "screen" \
     "tar" \
     "unzip" \
     "wget" \
     "xz" || exit 1
+
+################################################################################
+
+unzip -h 2>&1 | grep -q 'Info-ZIP' 2> /dev/null || {
+  printf 'WARNING: %s\n' \
+    "$(command -v unzip) is not Info-ZIP unzip and is NOT supported!"
+  printf '%s\n' "[Continuing in 5 seconds...]"
+  sleep 5 2> /dev/null
+}
+
+################################################################################
+
+"${PATCH:-patch}" -v 2>&1 | grep -q 'GNU patch' 2> /dev/null || {
+  printf 'WARNING: %s\n' \
+    "$(command -v ${PATCH:-patch}) is not GNU patch and is NOT supported!"
+  printf '%s\n' "[Continuing in 5 seconds...]"
+  sleep 5 2> /dev/null
+}
+
+################################################################################
+
+if dos2unix /dev/null /dev/null /dev/null 2>&1 | \
+  grep -q 'usage: dos2unix '; then
+    printf 'WARNING: %s\n' \
+      "$(command -v dos2unix) is the SunOS version and is NOT supported!"
+    printf 'WARNING: %s\n' \
+      "Install from https://dos2unix.sourceforge.io/ and put first in your PATH!"
+    printf '%s\n' "[Continuing in 5 seconds...]"
+    sleep 5 2> /dev/null
+
+elif ! dos2unix --version < /dev/null 2>&1 | \
+  grep -q 'dos2unix '; then
+    printf 'WARNING: %s\n' \
+      "$(command -v dos2unix) is an old/unknown version and is NOT supported!"
+    printf 'WARNING: %s\n' \
+      "Install from https://dos2unix.sourceforge.io/ and put first in your PATH!"
+    printf '%s\n' "[Continuing in 5 seconds...]"
+    sleep 5 2> /dev/null
+fi
+
+################################################################################
 
 # ── Enable strict error checking ──────────────────────────────────────────────
 
@@ -129,33 +205,48 @@ run_fetcher() {
     _file="$root/src/fetch/$_name"
     printf 'INF: [%s] starting ...\n' "$_name"
     printf '\n=== %s ===\n' "$_name" >> "$fetch_log"
-    if env -i HOME="$HOME" PATH="$PATH" root="$root" \
+    if env -i PATCH="${PATCH:-patch}" MAKE="${MAKE:-make}" HOME="${HOME:?}" \
+              PATH="${PATH:?}" root="${root:?}" CC="${CC:-cc}" CXX="${CXX:-c++}" \
         sh -c '. "$root/src/fetch/_archive"; cd "$root"; . "$root/src/fetch/'"$_name"'"' \
         >> "$fetch_log" 2>&1 </dev/null; then
         printf 'INF: [%s] ok\n' "$_name"
     else
         _rc=$?
-        printf 'ERR: [%s] FAILED (exit %s) — last output:\n' "$_name" "$_rc" >&2
+        printf 'ERR: [%s] FAILED (exit %s) - last output:\n' "$_name" "$_rc" >&2
         tail -10 "$fetch_log" | sed 's/^/    /' >&2
         printf 'ERR: full log: %s\n' "$fetch_log_name" >&2
         exit "$_rc"
     fi
 }
 
-# ── Source helpers (not logged — tiny, no output) ─────────────────────────────
+# ── Source helpers (not logged - tiny, no output) ─────────────────────────────
 . src/fetch/_archive
+
+protect() {
+    #find "$root/share" -type d -exec chmod 555 {} \;
+    find "$root/share" -type f -exec chmod a=rX {} +
+}
+
+unprotect() {
+    #find "$root/share" -type d -exec chmod 755 {} \;
+    find "$root/share" -type f -exec chmod u=rwX,go=rX {} +
+}
+
 mkdir -p "$root/share/pcdev"
+unprotect
 
 # ── Fetchers ──────────────────────────────────────────────────────────────────
 run_fetcher native_emu2
+run_fetcher native_upx
+run_fetcher native_tnylpo
 run_fetcher cross_aztec34
 run_fetcher cross_cpm86_patch
-run_fetcher cross_aztec42
+run_fetcher cross_aztec43
 run_fetcher cross_drtools
 run_fetcher cross_drc
 run_fetcher cross_mfcobol
-run_fetcher cross_f77
-run_fetcher cross_pli
+run_fetcher cross_drf77
+run_fetcher cross_drpli
 run_fetcher cross_drpmt
 run_fetcher cross_turbo
 run_fetcher cross_polypascal
@@ -163,24 +254,40 @@ run_fetcher cross_cb86
 run_fetcher cross_m2cb
 run_fetcher cross_plm86
 run_fetcher cross_mstools
-run_fetcher native_cmdtools
-run_fetcher native_tnylpo
+run_fetcher cross_tdlbasic
+run_fetcher native_pc
+run_fetcher native_crc
+run_fetcher native_mzchecksum
 run_fetcher native_nasm
-run_fetcher native_upx
-run_fetcher cross_aztec42_build
-run_fetcher cross_aztec_startups
-run_fetcher cross_xlisp
-
-# ── Finalise permissions ───────────────────────────────────────────────────────
-find "$root/share" -type d -exec chmod 755 {} \;
-find "$root/share" -type f -exec chmod a-w {} \;
+run_fetcher native_mlbr
+run_fetcher cross_lzexe
+run_fetcher cross_pklite
+run_fetcher native_cmdtools
+run_fetcher cross_ports
+run_fetcher cross_msc51
+run_fetcher cross_msc10
+run_fetcher cross_debug
 
 # ── Smoke test ────────────────────────────────────────────────────────────────
 printf 'INF: [test_crossdev] starting ...\n'
 (cd "$root/examples" && sh test_crossdev) >> "$fetch_log" 2>&1 \
     && printf 'INF: [test_crossdev] ok\n' \
-    || { printf 'ERR: [test_crossdev] FAILED — see %s\n' "$fetch_log_name" >&2; exit 1; }
+    || { printf 'ERR: [test_crossdev] FAILED - see %s\n' "$fetch_log_name" >&2; exit 1; }
 (cd "$root/examples" && PATH="$root/bin:$PATH" "${MAKE:-make}" clean) >> "$fetch_log" 2>&1
 
-printf 'INF: fetch and build completed — log: %s\n' "$fetch_log_name"
+# ── CP/M-86 test suite ────────────────────────────────────────────────────────
+printf 'INF: [cpmtest] starting ...\n'
+(cd "$root/src/cpmtest" && PATH="$root/bin:$PATH" "${MAKE:-make}" clean test) >> "$fetch_log" 2>&1 \
+    && printf 'INF: [cpmtest] ok\n' \
+    || { printf 'ERR: [cpmtest] FAILED - see %s\n' "$fetch_log_name" >&2; exit 1; }
+
+printf 'INF: [aztecreg] starting ...\n'
+(cd "$root/src/aztecreg" && "${MAKE:-make}" clean check dos-check && "${MAKE:-make}" clean) >> "$fetch_log" 2>&1 \
+    && printf 'INF: [aztecreg] ok\n' \
+    || { printf 'ERR: [aztecreg] FAILED - see %s\n' "$fetch_log_name" >&2; exit 1; }
+
+# ── Finalise permissions ───────────────────────────────────────────────────────
+protect
+
+printf 'INF: fetch and build completed - log: %s\n' "$fetch_log_name"
 exit 0

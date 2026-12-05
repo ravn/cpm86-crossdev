@@ -1,33 +1,142 @@
 #!/bin/sh
-share="`dirname $0`/../share/drc86cpm"
-emu2=`dirname $0`/emu2
+bindir="`dirname $0`"
+share="$bindir/../share/drc86cpm"
+emu2="$bindir/emu2"
 EMU2_CPM_APPEND="D:"
 export EMU2_CPM_APPEND
 EMU2_DRIVE_D="$share"
 export EMU2_DRIVE_D
 
-trap 'rm -f ctemp.tok' EXIT INT TERM
+tmp_src="ctmpansi.c"
+trap 'rm -f ctemp.tok "$tmp_src" templist.l templist.d' EXIT INT TERM
 
-# split args: drc860 gets flags+source (no -o), drc861 gets flags+output (no source)
+# Split args between drc860 (preprocessor) and drc861 (parser/code-gen).
+# Routing rules from the DRC C Language Programmer's Guide (Table 2-1):
+#
+#   drc860 only : source .c, -d<name> (define), -i<drive:> (include path),
+#                 -l<dev> (listing), -p (preprocess only), -z<drive:> (temp drive)
+#   drc861 only : -o<file> (object name), -f (8087), -j (no jump opt),
+#                 -n (no code opt), -q<n> (nodes), -x (reg save via lib),
+#                 -a[files] (auto-link), -3<drive:> (link86 location)
+#   both        : -b -c -m (memory model), -h (no banner), -v<n> (verbose),
+#                 -w<n> (warnings)
+#   -r[file]    : interlist — handled separately; drc860 gets -ltemplist.l,
+#                 drc861 gets -itemplist.d, then drc862 merges them
+#   drop        : -0 -1 -2 (module locations — supervisor only, not forwarded)
+#
+echo "--------------------------------------------------"
+echo "Digital Research C       04/17/84     Version 1.11"
+echo "Serial No. 3073-0000-001282    All Rights Reserved"
+echo "Copyright (c) 1983,1984     Digital Research, Inc."
+echo "--------------------------------------------------"
+
 cpp_args=""
 cc_args=""
+src_file=""
+preproc_only=0
+has_o=0
+ansi_mode=0
+do_interlist=0
+ili_dest=""
 for arg in "$@"; do
     case "$arg" in
-        -o*) cc_args="$cc_args $arg" ;;
-        *.c) cpp_args="$cpp_args $arg" ;;
-        *)   cpp_args="$cpp_args $arg"; cc_args="$cc_args $arg" ;;
+        # -e / -E: ANSI C mode (preprocess with ansi2kr)
+        -[eE])
+            ansi_mode=1 ;;
+        # preprocessor-only options → drc860 only
+        -[dD]*|-[iI]*|-[lL]*|-[zZ]*)
+            cpp_args="$cpp_args $arg" ;;
+        # -p: preprocess only — drc860 only, skip drc861
+        -[pP])
+            cpp_args="$cpp_args $arg"
+            preproc_only=1 ;;
+        # code-gen-only options → drc861 only
+        -[oO]*)
+            cc_args="$cc_args $arg"
+            has_o=1 ;;
+        -[fF]|-[jJ]|-[nN]|-[qQ]*|-[xX]|-[aA]*|-3*)
+            cc_args="$cc_args $arg" ;;
+        # supervisor module-location options → drop (we call drc860/861 directly)
+        -[0]*|-[1]*|-[2]*)
+            ;;
+        # source file → drc860 only; remember it for -o deduction
+        *.c|*.C)
+            src_file="$arg" ;;
+        # -r[file]: interlist — record destination; inject -l/-i into passes
+        -[rR]*)
+            do_interlist=1
+            ili_dest="${arg#??}" ;;
+        # options for both passes: -b -c -m -h -v -w
+        *)
+            cpp_args="$cpp_args $arg"
+            cc_args="$cc_args $arg" ;;
     esac
 done
+
+# If no -o given and we have a source file, derive object name from it.
+# Strip leading path and replace .c/.C extension with .obj so drc861
+# writes the object in the current directory with a predictable name.
+if [ $has_o -eq 0 ] && [ -n "$src_file" ] && [ $preproc_only -eq 0 ]; then
+    base=`basename "$src_file"`
+    objname=`echo "$base" | sed 's/\.[cC]$/.obj/'`
+    cc_args="$cc_args -o$objname"
+fi
+
+# If -r was given, resolve the interlist output filename and inject the
+# listing/disassembly flags.  drc862 expects fixed names templist.l (source
+# listing, written by drc860 via -l) and templist.d (disassembly, written by
+# drc861 via -i).
+if [ $do_interlist -eq 1 ]; then
+    if [ -z "$ili_dest" ]; then
+        # bare -r: derive foo.ili from foo.c
+        if [ -n "$src_file" ]; then
+            base=`basename "$src_file"`
+            ili_dest=`echo "$base" | sed 's/\.[cC]$/.ili/'`
+        else
+            ili_dest="interlist.ili"
+        fi
+    fi
+    cpp_args="$cpp_args -ltemplist.l"
+    cc_args="$cc_args -itemplist.d"
+fi
+
+# In ANSI mode, convert source via CP/M-86 ansi2kr.cmd in share/drc86cpm
+actual_src="$src_file"
+if [ $ansi_mode -eq 1 ] && [ -n "$src_file" ]; then
+    if [ ! -f "$share/ansi2kr.cmd" ]; then
+        echo "ERR: ansi2kr.cmd not found in $share" >&2
+        exit 1
+    fi
+    EMU2_PROGNAME="D:ansi2kr.cmd"
+    export EMU2_PROGNAME
+    "$emu2" "$share/ansi2kr.cmd" -u "$src_file" "$tmp_src" >/dev/null 2>&1
+    if [ $? -ne 0 ] || [ ! -f "$tmp_src" ]; then
+        echo "ERR: ansi2kr conversion failed for $src_file" >&2
+        exit 1
+    fi
+    actual_src="$tmp_src"
+fi
+
+if [ -n "$actual_src" ]; then
+    cpp_args="$cpp_args $actual_src"
+fi
 
 EMU2_PROGNAME="D:drc860.cmd"
 export EMU2_PROGNAME
 "$emu2" "$share/drc860.cmd" -v1 $cpp_args -- PATH=D:\\
 rc=$?
 
-if [ $rc -eq 0 ] && [ -f ctemp.tok ]; then
+if [ $rc -eq 0 ] && [ $preproc_only -eq 0 ] && [ -f ctemp.tok ]; then
     EMU2_PROGNAME="D:drc861.cmd"
     export EMU2_PROGNAME
     "$emu2" "$share/drc861.cmd" -v1 $cc_args -- PATH=D:\\
+    rc=$?
+fi
+
+if [ $rc -eq 0 ] && [ $do_interlist -eq 1 ]; then
+    EMU2_PROGNAME="D:drc862.cmd"
+    export EMU2_PROGNAME
+    "$emu2" "$share/drc862.cmd" templist.l templist.d -r"$ili_dest" -- PATH=D:\\
     rc=$?
 fi
 

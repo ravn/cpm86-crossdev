@@ -1,3 +1,2 @@
 #!/bin/sh
-echo "WRN: pcdev_cmdinfo is obsolete, use cmdinfo directly" >&2
 exec "`dirname $0`/cmdinfo" "$@"
