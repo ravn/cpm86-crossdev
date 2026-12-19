@@ -28,6 +28,7 @@ tool payloads are third-party; see *Licensing traps* below.
 | `fetch_tools` | Runs every fetcher in `src/fetch/` in fixed order; each in its own `env -i sh -c` subshell; logs to `fetch-YYYYMMDD-HHMMSS.log` at root; finishes by making `share/` files read-only (`chmod a=rX`) |
 | `clear_tools` | Deletes generated trees; **keeps `archive/`** |
 | `refresh_tools` | `clear_tools` + `rm -rf archive` + `fetch_tools` (full redownload) |
+| `check` | Runs both test suites under `tools/pty_run.py` — the controlling terminal the CP/M-86 tools require (see *Setup, build, test*) |
 | `src/fetch/` | One POSIX-sh fragment per tool, named `cross_<tool>` (emulated payload -> `share/`) or `native_<tool>` (host binary -> `bin/`); `_archive` provides `fetch_get` |
 | `src/<tool>-patch/`, `src/tools/`, `src/aztec43-acc/` | Patches, build recipes, native helper C sources |
 | `src/drpackages`, `src/drtools`, `src/mstools`, `src/turbo`, `src/inteltools` | Third-party binaries **intentionally committed in-tree** |
@@ -35,6 +36,7 @@ tool payloads are third-party; see *Licensing traps* below.
 | `archive/` | Persistent download cache + native build trees (gitignored, never removed by `clear_tools`) |
 | `bin/` | Tracked wrapper scripts; native binaries land here too but are gitignored |
 | `examples/` | Sample sources, the `Makefile` test harness, `test_*` scripts, and the committed `.rsp` golden files |
+| `tools/` | Host-side test helper: `pty_run.py`, the expect-style pty runner that `check` uses |
 | `docs/` | Per-tool references (`asm/`, `aztec43/`, `cbasic/`, `drc/`, `f77/`, `mtpas/`, `pli/`, `xlt86/`, `debug/`) and `manuals/` |
 | `local/` | Gitignored personal scratch — put experiments here |
 | `docker/Dockerfile` | Container build (`docker build -t cpm86:latest -f docker/Dockerfile .` from the root) |
@@ -74,15 +76,24 @@ make -C examples test-aztec        # targeted tool suites also exist:
 Run them from `examples/` (or with `PATH` already containing `./bin`) — the Makefile
 calls the wrappers by bare name.
 
-**Always run the suites with a pty helper.** Plain `./test_crossdev` dies at the first
-Turbo Pascal example (`pcdev_tp3` → `emu2: error in init_keyboard[649] at open TTY`), but
-the examples before it passing headless means nothing — the CP/M-86 programs assume they
-are on a terminal and differ only in whether they notice (see Platform notes). Wrapping in
-`script(1)` is not enough either: it hangs at `Stop DRC (Y/N)?`. The working
-non-interactive form is
+**Always run the suites with a pty helper — `./check` does it for you.** Plain
+`./test_crossdev` dies at the first Turbo Pascal example (`pcdev_tp3` → `emu2: error in
+init_keyboard[649] at open TTY`), but the examples before it passing headless means
+nothing — the CP/M-86 programs assume they are on a terminal and differ only in whether
+they notice (see Platform notes). Wrapping in `script(1)` is not enough either: it hangs
+at `Stop DRC (Y/N)?`.
 
 ```sh
-cd examples && python3 ~/.local/share/crossdev-host-tools/pty_run.py -- sh test_crossdev
+./check        # examples/test_crossdev + src/cpmtest, each under tools/pty_run.py
+```
+
+For one suite only, call the helper directly — it allocates a pty, answers a real
+`(Y/N)?` prompt only after the child has gone quiet, and returns the child's exit status
+(124 on its own deadline):
+
+```sh
+cd examples && python3 ../tools/pty_run.py -- sh test_crossdev
+cd src/cpmtest && PATH="$PWD/../../bin:$PATH" python3 ../../tools/pty_run.py -- make clean test
 ```
 
 Verified 2026-12-19 on this host: exit 0, including `test-negative`, whose
@@ -266,10 +277,12 @@ to run from a real terminal (the other fetchers are already cached by then).
 `script(1)` is not a fix for the test suites — the child inherits the pty as stdin, so
 the prompts never see EOF; and `yes N | script …` ends with `write master:
 Input/output error`, which replaces the child's exit status. Use
-`~/.local/share/crossdev-host-tools/pty_run.py` instead: it allocates a pty via
-`pty.fork()`, forwards output, and answers `N` only when the child has gone quiet with a
-`(Y/N)?`-style prompt, so a CP/M `A>` prompt or a program reading data is left alone. It
-returns the child's exit status (124 on its own deadline).
+`tools/pty_run.py` instead (what `./check` uses): it allocates a pty via `pty.fork()`,
+forwards output, and answers `N` only when the child has gone quiet with a `(Y/N)?`-style
+prompt, so a CP/M `A>` prompt or a program reading data is left alone. It returns the
+child's exit status (124 on its own deadline). `verify.sh` in the host-tools directory
+covers its four behaviours; point it at this copy with
+`PTY_RUN=$PWD/tools/pty_run.py verify.sh`.
 
 **Which OS a program thinks it is running under.** Programs ask with BDOS function 12
 (*Get Version Number*), and the answer changes which code they take, so a pass/fail result

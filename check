@@ -1,0 +1,58 @@
+#!/bin/sh
+# Run both test suites the way the CP/M-86 tools expect to be run: on a controlling
+# terminal, with their interactive prompts answered.  bin/emu2 opens /dev/tty, so a
+# headless run dies in init_keyboard; and once it *has* a terminal DRC asks "Stop DRC
+# (Y/N)?" and Turbo Pascal asks "Abort compilation (Y/N)?", so the run blocks.  A
+# headless pass proves nothing either way (see PROJECT.md, "Controlling terminal vs.
+# interactive prompts").  tools/pty_run.py allocates a pty, answers only real prompts
+# and returns the child's exit status.
+#
+# Overrides: PTY_RUN=<path> ./check, MAKE=gmake ./check
+
+CDPATH= cd -- "$(dirname "$0")" || exit 1
+root=$(pwd -P) || exit 1
+
+PTY_RUN=${PTY_RUN:-$root/tools/pty_run.py}
+MAKE=${MAKE:-make}
+rc=0
+
+if ! command -v python3 > /dev/null 2>&1; then
+  echo "ERROR: python3 is required to run the suites under a pty"
+  exit 1
+fi
+
+if [ ! -f "${PTY_RUN:-}" ]; then
+  echo "ERROR: pty helper not found: $PTY_RUN"
+  exit 1
+fi
+
+if [ ! -x "$root/bin/emu2" ]; then
+  echo "ERROR: $root/bin/emu2 is missing — run ./fetch_tools first"
+  exit 1
+fi
+
+for suite in examples cpmtest; do
+  case $suite in
+  examples)
+    dir=$root/examples
+    set -- sh test_crossdev
+    ;;
+  cpmtest)
+    dir=$root/src/cpmtest
+    set -- "$MAKE" clean test
+    ;;
+  esac
+
+  echo "── ${suite} ──────────────────────────────────────────────────────────"
+  CDPATH= cd -- "$dir" || exit 1
+  env PATH="$root/bin:$PATH" python3 "$PTY_RUN" -- "$@"
+  status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "FAILED: $suite (exit $status)"
+    rc=1
+  else
+    echo "ok: $suite"
+  fi
+done
+
+exit $rc
