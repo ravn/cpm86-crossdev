@@ -204,6 +204,14 @@ divergence, not drift.
   justification ("just checking if X is installed system-wide") — if a command's start
   path isn't under the project root, don't run it. If a workspace-internal lookup finds
   nothing, ask me where the file lives; never widen the search outside the workspace.
+- **Never write outside the project root either — the rule covers read *and* write.** No
+  creating, editing, "tidying" or deleting files in `~/.local`, `~/bin`, dotfiles or any other
+  home location, even when a duplicate there, a stale comment, or an unused script looks like
+  obvious cleanup. Anything the project needs — scripts, Dockerfiles, C sources for host
+  helpers — lives under the project root; what lands in the home directory is a *pointer*
+  (a symlink) into the repo, never a copy or an edit. If a file outside the root genuinely has
+  to change, name the path and ask first. Editing it "because it was right there" is the
+  failure mode this bullet exists for.
 - **Search the WHOLE workspace before fetching anything from the internet.** Before
   downloading, cloning, or re-creating any external asset (manual, PDF, dataset, tarball,
   reference file), search the entire project root by filename first — not just the

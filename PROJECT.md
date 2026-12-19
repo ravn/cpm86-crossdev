@@ -229,11 +229,10 @@ codes 124 (deadline), 137 (needed `-KILL`), 125/126/127.
 the user starts it**. Never try to start it yourself and don't assume `docker` works —
 when you need it, ask the user to start it.
 
-**Nothing of this project lives outside the repository.** Every script is under `tools/`;
-`~/.local/bin` holds only symlinks into it, and `~/.local/share/crossdev-host-tools/` is
-empty (left in place — deleting directories on the host is the user's call). Do not read or
-modify files outside the repository: not to tidy a comment, not to delete a duplicate, not
-even when it looks like obvious cleanup. The host side belongs to the user.
+**Nothing of this project lives outside the repository.** Every script and source this setup
+needs is under `tools/`; `~/.local/bin` holds only symlinks into it, and
+`~/.local/share/crossdev-host-tools/` is empty (left in place — deleting directories on the
+host is the user's call). The standing rule is in AGENTS.md, "Shell & filesystem safety".
 
 **The Linux-only binaries are supplied by Docker wrappers.** Downloads are not among them:
 `fetch_get` prefers the platform's own `curl`, so `wget` was dropped from the image and its
