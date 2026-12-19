@@ -142,8 +142,15 @@ find_command \
     "shasum" \
     "tar" \
     "unzip" \
-    "wget" \
     "xz" || exit 1
+
+# fetch_get (src/fetch/_archive) downloads with curl and falls back to wget, so require
+# at least one of the two here rather than failing inside a fetcher.
+if ! command -v "${CURL:-curl}" > /dev/null 2>&1 &&
+   ! command -v "${WGET:-wget}" > /dev/null 2>&1; then
+  printf 'ERROR: %s\n' 'no downloader: provide curl (preferred) or wget on PATH'
+  exit 1
+fi
 
 ################################################################################
 

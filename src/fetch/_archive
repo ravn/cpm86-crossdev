@@ -12,6 +12,26 @@ require_network() {
     fi
 }
 
+# curl is the primary downloader (native on every platform README lists, and the one
+# macOS always has); wget is the fallback for hosts that have it instead.  Fetchers must
+# still never call either directly -- always go through fetch_get.  Override with
+# CURL=/path/to/curl or WGET=/path/to/wget, as with ${MAKE:-make}.
+fetch_download() {
+    dl_url=$1
+    dl_out=$2
+    CURL=${CURL:-curl}
+    WGET=${WGET:-wget}
+
+    if command -v "$CURL" > /dev/null 2>&1; then
+        "$CURL" -f -s -S -L -A "Mozilla/5.0" -o "$dl_out" "$dl_url"
+    elif command -v "$WGET" > /dev/null 2>&1; then
+        "$WGET" -U "Mozilla/5.0" -O "$dl_out" "$dl_url"
+    else
+        echo "ERR: archive: neither curl nor wget is available on PATH" >&2
+        return 1
+    fi
+}
+
 fetch_get() {
     url="$1"
     name="${2:-$(basename "$url")}"
@@ -26,7 +46,7 @@ fetch_get() {
     require_network "$name" || return 1
 
     echo "INF: archive: downloading $name ..."
-    if wget -U "Mozilla/5.0" -O "$ARCHIVED_FILE.part" "$url"; then
+    if fetch_download "$url" "$ARCHIVED_FILE.part"; then
         mv -f "$ARCHIVED_FILE.part" "$ARCHIVED_FILE"
         return 0
     fi

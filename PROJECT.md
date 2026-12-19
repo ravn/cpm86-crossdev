@@ -53,15 +53,23 @@ ARCHIVE_FIRST=1 ./fetch_tools      # rebuild offline from archive/ only
 `fetch_tools` refuses to start unless these are on `PATH` (hard check in the script,
 `FIND_COMMAND_FATAL=1`): make (`gmake` preferred), a C compiler, `cmake`, `dos2unix`,
 `git`, `gzip`, patch (`gpatch` preferred), `python3`, `screen`, `shasum`, `tar`,
-Info-ZIP `unzip`, `wget`, `xz`. It also warns and continues if `patch` is not GNU patch
-or `dos2unix` is the SunOS variant. The check does **not** cover `unix2dos`, which
-`src/aztec43-patch/unpack` also calls when normalising the Aztec 4.3 `.arc` sources — the
-two always ship together, so providing one means providing both (see Platform notes for
-what this host lacks).
+Info-ZIP `unzip`, `xz`. Downloads go through `fetch_get`, which needs **`curl` (preferred)
+or `wget`** — `fetch_tools` aborts if neither is on `PATH`. It also warns and continues if
+`patch` is not GNU patch or `dos2unix` is the SunOS variant. The check does **not** cover
+`unix2dos`, which `src/aztec43-patch/unpack` also calls when normalising the Aztec 4.3
+`.arc` sources — the two always ship together, so providing one means providing both (see
+Platform notes for what this host lacks).
 
 `fetch_tools` touches the network, is long-running, and rewrites `share/`. It is
 idempotent through per-fetcher sentinel checks, so **don't rerun it casually** — rerun
 the specific fetcher you changed, or `ARCHIVE_FIRST=1` when the cache is warm.
+
+It needs a terminal too: `cross_aztec43` and `cross_ports` compile through `aztec43_acc`
+(an emu2 program) and `native_emu2` runs its own self-test, so from a terminal-less shell
+(an agent shell) run `python3 tools/pty_run.py -- ./fetch_tools`. Without a pty
+`cross_ports` stops at the first `.c` with `error in init_keyboard[649] at open TTY`
+followed by `acc: backend failed: D:\bin\cc.exe (status 1)`; the run looks fine until then
+because every fetcher before it is cached.
 
 Tests live in `examples/` and are driven by `examples/Makefile`:
 
@@ -192,8 +200,10 @@ workaround is documented in README §"IBM AIX notes".
 BSD `make` and `patch`, `cmake`, `python3`, `screen`, `shasum`); BSD `make`/`patch`
 satisfy the `gmake`/`gpatch` checks and have not caused problems (they only cost a
 warning plus a 5 s pause per `fetch_tools` run). The executables the `fetch_tools`
-prereq gate could not find were `dos2unix`/`unix2dos`, `xz` and `wget`; the `wget` in
-`~/gnu/bin` is an **i386** binary, unrunnable on Apple Silicon. `timeout` is not in the
+prereq gate could not find were `dos2unix`/`unix2dos` and `xz`. Downloads go through
+`curl`, which macOS supplies natively, so no `wget` is needed (`fetch_get` falls back to
+`wget` only if `curl` is absent); the i386 2009 `wget` and `xboard` left over from an old
+system have been deleted from `~/gnu/bin`. `timeout` is not in the
 gate's list but is needed later by `src/cpmtest/Makefile`. There is
 **no Homebrew and none is wanted**; tools the user installs himself live in
 `~/.local/bin` (cpmtools, cmake, ninja, avr-*) or `~/gnu/bin`, and heavier toolchains have
@@ -212,7 +222,9 @@ codes 124 (deadline), 137 (needed `-KILL`), 125/126/127.
 the user starts it**. Never try to start it yourself and don't assume `docker` works —
 when you need it, ask the user to start it.
 
-**The Linux-only binaries are supplied by Docker wrappers.** `dos2unix`, `unix2dos`,
+**The Linux-only binaries are supplied by Docker wrappers.** (Downloads are not among them
+any more: `fetch_get` prefers the platform's own `curl` and only falls back to `wget`, so
+the `wget` wrapper is there for anything else that asks for it.) `dos2unix`, `unix2dos`,
 `mac2unix`, `unix2mac`, `xz`, `unxz`, `xzcat`, `wget` are symlinks in `~/.local/bin`
 pointing at `~/.local/share/crossdev-host-tools/run.sh`, which runs them in the Alpine
 image `host-tools` (built from the `Dockerfile` next to it:
@@ -232,7 +244,8 @@ the nearest existing directory. Container writes land as the host uid, so the fe
 Once Docker is up, `~/.local/share/crossdev-host-tools/verify.sh` builds the image and
 checks the round-trips. Until the image exists the wrappers exit 1 with the build command
 printed. It checks the `xz -dc | tar` pipeline `src/fetch/native_upx` uses,
-the `wget -U … -O …` form `src/fetch/_archive` uses, and the two probe invocations the
+the `wget -U … -O …` form `src/fetch/_archive`'s `fetch_download` falls back to, and
+the two probe invocations the
 prereq gate makes. It covers `pty_run.py` too — that a `(Y/N)?` prompt is answered *and*
 the child's own exit status survives (7), that a clean child returns 0, that a program
 reading data hits the deadline (124) instead of being fed `N`, and that the child really
@@ -270,10 +283,11 @@ nothing: `make test-drc` — which goes through the CP/M-86 `.cmd` path — pass
 `/dev/null` in 0.05 s with byte-identical `.obj`/`.lst`, while `pcdev_tp3` exits at once.
 **Operating rule: give CP/M-86 programs a terminal, always** (use `pty_run.py`) and do not
 accept headless output as a result.
-`fetch_tools` launches each fetcher with stdin from `/dev/null` and no
-terminal, which suits everything except the fetchers that need `/dev/tty`
-(`native_emu2`'s self-test, `cross_aztec43`): from an IDE/agent shell those are the ones
-to run from a real terminal (the other fetchers are already cached by then).
+`fetch_tools` launches each fetcher with stdin from `/dev/null` and no terminal, which
+suits everything except those that need `/dev/tty` (`native_emu2`'s self-test, and
+`cross_aztec43`/`cross_ports`, which compile through `aztec43_acc`) — hence the
+`python3 tools/pty_run.py -- ./fetch_tools` form above. The wrappers themselves,
+`timeout` included, never touch `/dev/tty`, so wrapping them in a pty costs nothing.
 `script(1)` is not a fix for the test suites — the child inherits the pty as stdin, so
 the prompts never see EOF; and `yes N | script …` ends with `write master:
 Input/output error`, which replaces the child's exit status. Use
