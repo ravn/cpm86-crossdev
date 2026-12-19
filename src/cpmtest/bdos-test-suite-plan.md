@@ -103,9 +103,13 @@ Exit always via fn 000h (`xor cx,cx` / `int 0E0h`).
 | 036h | MC_ABSMAX | Returns hard error AX=0xFFFF, CX=3 — not supported |
 | 038h | MC_ABSALLOC | Returns hard error AX=0xFFFF, CX=3 — not supported |
 | 028h | F_WRITEZF | ❌ not implemented in emu2 |
-| All MP/M-only | — | ❌ not implemented in emu2 |
+| 080h–0A4h | MP/M-86 band: `M_`/`MC_` memory, POLL, flags, `Q_` queues, DELAY/DISPATCH, process control, console attach/detach/assign, P_CLI, P_RPL | ❌ not implemented in emu2 |
 | 069h | T_GET | Clock-dependent — output not deterministic |
 | 09Bh | T_SECONDS | Clock-dependent — output not deterministic |
+
+> Clarification: 02Fh `P_CHAIN`, 03Bh `P_LOAD` and 08Fh `P_TERM` carry the `P_` prefix but
+> are ordinary CP/M-86 process/loader calls, not MP/M-only. emu2 implements all three
+> (src/cpm86.c), and the suite above already exercises 02Fh and 03Bh.
 
 ## Fixture Files
 
