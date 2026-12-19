@@ -6,17 +6,15 @@
 #
 # Exit 0 = every check passed.
 #
-# The image is defined outside the repository, next to the wrappers that use it; point
-# HOST_TOOLS_DIR somewhere else if it does not live in the default place.
+# The image is defined by the Dockerfile next to this script; everything this verifies
+# lives in the repository.
 #
-# Overrides: DOCKER, CROSSDEV_HOST_TOOLS_IMAGE, CROSSDEV_HOST_TOOLS_BUILD_ARGS,
-#            HOST_TOOLS_DIR, PTY_RUN
+# Overrides: DOCKER, CROSSDEV_HOST_TOOLS_IMAGE, CROSSDEV_HOST_TOOLS_BUILD_ARGS, PTY_RUN
 
 set -u
 
 image=${CROSSDEV_HOST_TOOLS_IMAGE:-host-tools}
 here=$(cd -- "$(dirname "$0")" && pwd -P)
-host_tools_dir=${HOST_TOOLS_DIR:-$HOME/.local/share/crossdev-host-tools}
 docker=${DOCKER:-$(command -v docker || echo "$HOME/.docker/bin/docker")}
 # Extra flags for `docker build`, e.g.
 #   CROSSDEV_HOST_TOOLS_BUILD_ARGS="--build-arg ALPINE_VERSION=3.22"
@@ -76,14 +74,14 @@ sys.exit(0 if data == open(sys.argv[2], "rb").read() else 1)
 PY
 }
 
-if [ ! -f "$host_tools_dir/Dockerfile" ]; then
-    printf 'ERROR: no Dockerfile in %s -- set HOST_TOOLS_DIR\n' "$host_tools_dir" >&2
+if [ ! -f "$here/Dockerfile" ]; then
+    printf 'ERROR: no Dockerfile next to %s\n' "$0" >&2
     exit 1
 fi
 
 printf '== image %s ==\n' "$image"
 check "docker daemon reachable" "$docker" info
-check "image build" "$docker" build -q -t "$image" $build_args "$host_tools_dir"
+check "image build" "$docker" build -q -t "$image" $build_args "$here"
 
 printf '== image contents ==\n'
 # wget deliberately is not in the image: downloads go through fetch_get, which uses the

@@ -36,7 +36,7 @@ tool payloads are third-party; see *Licensing traps* below.
 | `archive/` | Persistent download cache + native build trees (gitignored, never removed by `clear_tools`) |
 | `bin/` | Tracked wrapper scripts; native binaries land here too but are gitignored |
 | `examples/` | Sample sources, the `Makefile` test harness, `test_*` scripts, and the committed `.rsp` golden files |
-| `tools/` | Host-side test helpers: `pty_run.py` (the expect-style pty runner `check` uses) and `verify.sh` (builds and checks the Docker wrapper image) |
+| `tools/` | Host-side helpers, the only place scripts may live: `pty_run.py` (expect-style pty runner used by `check`), `verify.sh` (builds and checks the Docker wrapper image), `run.sh` + `Dockerfile` (the Linux-only binary wrappers) and `timeout.c` (source of `~/gnu/bin/timeout`). Not to be confused with `src/tools/`, which holds CP/M tools built into `bin/` |
 | `docs/` | Per-tool references (`asm/`, `aztec43/`, `cbasic/`, `drc/`, `f77/`, `mtpas/`, `pli/`, `xlt86/`, `debug/`) and `manuals/` |
 | `local/` | Gitignored personal scratch — put experiments here |
 | `docker/Dockerfile` | Container build (`docker build -t cpm86:latest -f docker/Dockerfile .` from the root) |
@@ -219,9 +219,9 @@ install to satisfy the `fetch_tools` check must go through those directories.
 
 **`timeout` must be native, not a Docker wrapper.** `src/cpmtest/Makefile` runs each
 CP/M-86 test as `timeout -s KILL -k 1 5 <emu> ./cmd`, and the child has to execute on
-the host as a Mach-O binary. `~/gnu/bin/timeout` is built from
-`~/.local/share/crossdev-host-tools/timeout.c` (`cc -O2 -Wall -o ~/gnu/bin/timeout
-timeout.c`); it implements the GNU subset used here (`-s/--signal`, `-k/--kill-after`,
+the host as a Mach-O binary. `~/gnu/bin/timeout` is built
+from `tools/timeout.c` (`cc -O2 -Wall -o ~/gnu/bin/timeout tools/timeout.c`); it
+implements the GNU subset used here (`-s/--signal`, `-k/--kill-after`,
 `s`/`m`/`h`/`d` suffixes), kills the child's whole process group and returns the GNU
 codes 124 (deadline), 137 (needed `-KILL`), 125/126/127.
 
@@ -229,13 +229,19 @@ codes 124 (deadline), 137 (needed `-KILL`), 125/126/127.
 the user starts it**. Never try to start it yourself and don't assume `docker` works —
 when you need it, ask the user to start it.
 
+**Nothing of this project lives outside the repository.** Every script is under `tools/`;
+`~/.local/bin` holds only symlinks into it, and `~/.local/share/crossdev-host-tools/` is
+empty (left in place — deleting directories on the host is the user's call). Do not read or
+modify files outside the repository: not to tidy a comment, not to delete a duplicate, not
+even when it looks like obvious cleanup. The host side belongs to the user.
+
 **The Linux-only binaries are supplied by Docker wrappers.** Downloads are not among them:
 `fetch_get` prefers the platform's own `curl`, so `wget` was dropped from the image and its
 wrapper symlink removed. `dos2unix`, `unix2dos`,
 `mac2unix`, `unix2mac`, `xz`, `unxz`, `xzcat` are symlinks in `~/.local/bin`
-pointing at `~/.local/share/crossdev-host-tools/run.sh`, which runs them in the Alpine
-image `host-tools` (built from the `Dockerfile` next to it:
-`docker build -t host-tools ~/.local/share/crossdev-host-tools`; `ARG ALPINE_VERSION=3.20`,
+pointing at `tools/run.sh` in this repository, which runs them in the Alpine
+image `host-tools` (built from `tools/Dockerfile`:
+`docker build -t host-tools <repo>/tools`; `ARG ALPINE_VERSION=3.20`,
 two packages — `dos2unix`, `xz` — 14 MB). The runner resolves the docker CLI
 itself, keeps `$0` as the in-container command, bind-mounts the directories of
 absolute operands **at the same absolute path** (so `"$@"` passes through verbatim), and
@@ -249,8 +255,7 @@ the nearest existing directory. Container writes land as the host uid, so the fe
 `CROSSDEV_HOST_TOOLS_MOUNTS` (space-separated dirs), `DOCKER`.
 
 Once Docker is up, `tools/verify.sh` builds the image and checks the round-trips; it builds
-from `$HOST_TOOLS_DIR` (default `~/.local/share/crossdev-host-tools`), which is where the
-`Dockerfile`, `run.sh` and `timeout.c` live; the test helpers themselves are in `tools/`. Until the image exists the wrappers exit 1 with the build
+from its own directory, which is where `Dockerfile` and `run.sh` live. Until the image exists the wrappers exit 1 with the build
 command
 printed. It checks the `xz -dc | tar` pipeline `src/fetch/native_upx` uses, that the image
 really has no `wget` package, and the two probe invocations the
