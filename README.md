@@ -140,6 +140,7 @@ No guarantees are made for any component. Use each at your own risk subject to t
 | PKLITE 1.50 + 2.01 | Freeware (conditions apply) | [1.50 LICENSE](https://github.com/johnsonjh/pkstuff/blob/master/LICENSES/LicenseRef-PKWARE-PKLITE1-Shareware.txt) + [2.01 LICENSE](https://github.com/johnsonjh/pkstuff/blob/master/LICENSES/LicenseRef-PKWARE-PKLITE2-Shareware.txt) |
 | NASM | BSD‑2‑Clause | [nasm.us](https://www.nasm.us) |
 | hexcom.c (Jeffrey H. Johnson) | MIT‑0 | [source](https://github.com/johnsonjh/tpzasm/blob/master/src/hexcom.c) |
+| hexpat.c (John Elliott) | GPL | [source](http://www.cpm.z80.de/source.html) |
 | ansi2kr (Masaki Oba) | BSD‑2‑Clause | [nabeta.tk](http://www.nabeta.tk) |
 | ARC86 (SEA) | GPL v2 | [cpm86‑ports](https://github.com/tsupplis/cpm86-ports)  |
 | LU86 (from Stephen C. Hemminger's lar; CP/M‑86 port by Bill Bolton, with fixes from the lar ports by T. Bonfield, R. McVay and P.H. Mack) | Public domain / Abandonware | [cpm86‑ports](https://github.com/tsupplis/cpm86-ports) (`lbr`) |
@@ -159,7 +160,7 @@ Install any missing prerequisites with your favorite package manager.
 
 | Status  | Prerequisites |
 |--------:|:--------------|
-| **Required** | · C/C++ toolchain (C99/C++14): [GCC](https://gcc.gnu.org/) or [Clang](https://clang.llvm.org/) · [`curl`](https://curl.se/) · [CMake](https://cmake.org/) · [`dos2unix`](https://dos2unix.sourceforge.io/) · [`git`](https://git-scm.com/) · [GNU&nbsp;Coreutils](https://www.gnu.org/software/coreutils/) · [Gzip](https://www.gnu.org/software/gzip/) · [GNU&nbsp;Make](https://www.gnu.org/software/make/) · [GNU&nbsp;`patch`](https://savannah.gnu.org/projects/patch/) · [Screen](https://www.gnu.org/software/screen/) · [`tar`](https://www.gnu.org/software/tar/) · [Wget](https://www.gnu.org/software/wget/) · Info‑ZIP&nbsp;[Unzip](https://infozip.sourceforge.net/UnZip.html) · [ncurses](https://invisible-island.net/ncurses/) · [XZ Utils](https://tukaani.org/xz/) |
+| **Required** | · C/C++ toolchain (C99/C++14): [GCC](https://gcc.gnu.org/) or [Clang](https://clang.llvm.org/) · [`curl`](https://curl.se/) · [CMake](https://cmake.org/) · [`dos2unix`](https://dos2unix.sourceforge.io/) · [`git`](https://git-scm.com/) · [GNU&nbsp;Coreutils](https://www.gnu.org/software/coreutils/) · [Gzip](https://www.gnu.org/software/gzip/) · [GNU&nbsp;Make](https://www.gnu.org/software/make/) · [GNU&nbsp;`patch`](https://savannah.gnu.org/projects/patch/) · Python 3 (`python3`) · [Screen](https://www.gnu.org/software/screen/) · `shasum` · [`tar`](https://www.gnu.org/software/tar/) · [Wget](https://www.gnu.org/software/wget/) · Info‑ZIP&nbsp;[Unzip](https://infozip.sourceforge.net/UnZip.html) · [ncurses](https://invisible-island.net/ncurses/) · [XZ Utils](https://tukaani.org/xz/) |
 | **Optional** | [Docker](https://www.docker.com/), [Podman](https://podman.io/), or equivalent (for containerized builds) |
 
 ## Script Mapping
@@ -198,6 +199,7 @@ All the tools are wrapped in the bin directory for direct usage:
 | Linkers / Librarians      | exe2cmd       | (native)         | EXE to CMD converter (native)                          |
 | Linkers / Librarians      | h862bin       | (native)         | H86 to COM/Binary converter                         |
 | Linkers / Librarians      | hexcom        | (native)         | HEX to COM converter                                 |
+| Linkers / Librarians      | hexpat        | (native)         | HEX patcher                                 |
 | Linkers / Librarians      | pcdev_cmdmod | ‑                | Alias to cmdmod                             |
 | Linkers / Librarians      | pcdev_h862bin | ‑                | Alias to h862bin                             |
 | Linkers / Librarians      | pcdev_bin2cmd | ‑                | Alias to bin2cmd                             |
@@ -453,12 +455,13 @@ This keeps the build environment reproducible even if an upstream disappears:
 
 - If a download fails, `fetch_tools` falls back to the cached copy in `archive/`.
 - Set `ARCHIVE_FIRST=1` to rebuild entirely from `archive/` without touching the
-  network (e.g. offline, or to pin exact versions):
+  network. Missing required inputs stop the build and are named in the fetch log.
+  This includes the cached source trees used by Git-based fetchers:
   ```sh
   env ARCHIVE_FIRST=1 ./fetch_tools
   ```
-- `clear_tools` will **not** remove the `archive/`, so a cleared tree can always
-  be rebuilt from the local cache.
+- `clear_tools` preserves the cache. Use `fetch_tools` for an offline rebuild.
+  `refresh_tools` deletes the cache and requires an online build.
 
 ### Cleaning up the build
 
@@ -777,6 +780,8 @@ Drive D = tool dir (contains <code>xlisp.cmd</code>), drive C = CWD, so <code>.l
 | Project | Description |
 |---------|-------------|
 | [cpm86-kernel](https://github.com/tsupplis/cpm86-kernel)     | CP/M-86 1.1 distribution rebuilt from patched and reconstituted sources |
+| [cpm80-kernel](https://github.com/tsupplis/cpm80-kernel)     | CP/M-80 2.2 distribution for v20 rebuilt from patched and reconstituted sources |
+| [mpm80-kernel](https://github.com/tsupplis/mpm80-kernel)     | MP/M-80 II 2.0 distribution for v20 rebuilt from patched and reconstituted sources |
 | [ccpm86-kernel](https://github.com/tsupplis/ccpm86-kernel)         | CCP/M-86 3.1 distribution rebuilt from patched and reconstituted sources |
 | [cdos41-kernel](https://github.com/tsupplis/cdos41-kernel)         | Concurrent DOS 4.1 distribution rebuilt from patched and reconstituted sources |
 | [cpm86-speedstart](https://github.com/tsupplis/cpm86-speedstart)     | CP/M-86 speedstart example and reconstituted sources |

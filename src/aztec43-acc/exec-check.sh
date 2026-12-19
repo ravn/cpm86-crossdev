@@ -3,7 +3,7 @@ set -eu
 root=$1
 acc=$2
 emu=$3
-examples=$4
+fixtures=$4
 azdefs=$5
 work=$(mktemp -d "${TMPDIR:-/tmp}/acc-exec.XXXXXX")
 trap 'rm -rf "$work"' EXIT
@@ -108,15 +108,15 @@ for model in small medium compact large; do
     grep -Ei '^[[:space:]]*f(ld|st|mul|sub|add|div)' hard.asm >/dev/null
 done
 
-# CP/M-86 header flag byte (7Fh): bit 5 for the sensing library, bits 5 and 6
+# CP/M-86 header flag byte (7Fh): bit 6 for the sensing library, bit 5
 # for inline 8087 code, nothing for software floating point.
-for case in soft:00 auto:20 8087:60; do
+for case in soft:00 auto:40 8087:20; do
     floating=${case%%:*}
     run_acc -target=cpm86 -mfloat="$floating" math.c -lm -o flags.cmd
     test "$(dd if=flags.cmd bs=1 skip=127 count=1 2>/dev/null | od -An -tx1 | tr -d ' ')" = "${case##*:}"
 done
 # An explicit math library implies the same bits as -mfloat does for -lm.
-for case in m87s:20 m87:60; do
+for case in m87s:40 m87:20; do
     run_acc -target=cpm86 math.c -l"${case%%:*}" -o flags.cmd
     test "$(dd if=flags.cmd bs=1 skip=127 count=1 2>/dev/null | od -An -tx1 | tr -d ' ')" = "${case##*:}"
 done
@@ -312,8 +312,8 @@ rm -rf "$saved"
 assert_clean
 
 mkdir migrated-examples
-cp "$examples/helloazc.c" "$examples/helloaza.c" "$examples/helloaz7.c" \
-    "$examples/mathazc.c" migrated-examples/
+cp "$fixtures/helloazc.c" "$fixtures/helloaza.c" "$fixtures/helloaz7.c" \
+    "$fixtures/mathazc.c" migrated-examples/
 (
     cd migrated-examples
     run_acc -target=cpm86 helloazc.c -o helloazc.cmd
@@ -342,7 +342,7 @@ cp "$examples/helloazc.c" "$examples/helloaza.c" "$examples/helloaz7.c" \
 )
 
 mkdir overlays
-cp "$examples/ovrmain.c" "$examples/ovrfunc1.c" "$examples/ovrfunc2.c" overlays/
+cp "$fixtures/ovrmain.c" "$fixtures/ovrfunc1.c" "$fixtures/ovrfunc2.c" overlays/
 (
     cd overlays
     run_acc -target=cpm86 -c ovrmain.c
@@ -533,6 +533,31 @@ cp main.c raw/
     pass quiet.cmd
     run_acc -Wl,-S400 -Wl,-X1000 main.o -o memory.exe
     pass memory.exe
+    # In a CMD, -S adds bytes to the minimum and -X sets total paragraphs.
+    # Compare two links of the same object independently of library sizes.
+    run_acc -Wl,-S400 -Wl,-X200 main.o -o small.cmd
+    run_acc -target=cpm86 -Wl,-S800 -Wl,-X1000 main.o -o full.cmd
+    pass small.cmd
+    pass full.cmd
+    data_limits() {
+        od -An -tu1 -j14 -N4 "$1" | awk 'NF == 4 { print $1+256*$2, $3+256*$4 }'
+    }
+    set -- $(data_limits small.cmd) $(data_limits full.cmd)
+    test "$2" -eq 512
+    test "$4" -eq 4096
+    test "$(( $3 - $1 ))" -eq 64
+
+    # Reject either a MAX beyond 64 KiB or a default MIN pushed over by BSS.
+    cp small.cmd keep.cmd
+    fails -Wl,-X1001 main.o -o keep.cmd
+    grep -F 'CMD DATA exceeds 64 KiB' fails.log
+    cmp small.cmd keep.cmd
+    printf 'unsigned char reserve[52000];\nint main(void) { return 0; }\n' > big.c
+    fails big.c -o keep.cmd
+    grep -F 'CMD DATA exceeds 64 KiB' fails.log
+    cmp small.cmd keep.cmd
+    run_acc -Wl,-S400 big.c -o big.cmd
+    "$emu" big.cmd
     # -g: sdb information, published as .dbg beside the program.
     run_acc -g main.c -o debug.exe
     test -s debug.dbg
