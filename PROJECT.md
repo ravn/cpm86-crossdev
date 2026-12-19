@@ -36,7 +36,7 @@ tool payloads are third-party; see *Licensing traps* below.
 | `archive/` | Persistent download cache + native build trees (gitignored, never removed by `clear_tools`) |
 | `bin/` | Tracked wrapper scripts; native binaries land here too but are gitignored |
 | `examples/` | Sample sources, the `Makefile` test harness, `test_*` scripts, and the committed `.rsp` golden files |
-| `tools/` | Host-side test helper: `pty_run.py`, the expect-style pty runner that `check` uses |
+| `tools/` | Host-side test helpers: `pty_run.py` (the expect-style pty runner `check` uses) and `verify.sh` (builds and checks the Docker wrapper image) |
 | `docs/` | Per-tool references (`asm/`, `aztec43/`, `cbasic/`, `drc/`, `f77/`, `mtpas/`, `pli/`, `xlt86/`, `debug/`) and `manuals/` |
 | `local/` | Gitignored personal scratch — put experiments here |
 | `docker/Dockerfile` | Container build (`docker build -t cpm86:latest -f docker/Dockerfile .` from the root) |
@@ -207,9 +207,10 @@ BSD `make` and `patch`, `cmake`, `python3`, `screen`, `shasum`); BSD `make`/`pat
 satisfy the `gmake`/`gpatch` checks and have not caused problems (they only cost a
 warning plus a 5 s pause per `fetch_tools` run). The executables the `fetch_tools`
 prereq gate could not find were `dos2unix`/`unix2dos` and `xz`. Downloads go through
-`curl`, which macOS supplies natively, so no `wget` is needed (`fetch_get` falls back to
-`wget` only if `curl` is absent); the i386 2009 `wget` and `xboard` left over from an old
-system have been deleted from `~/gnu/bin`. `timeout` is not in the
+`curl`, which macOS supplies natively, so `wget` is not needed anywhere (`fetch_get` falls
+back to it only if `curl` is absent): the i386 2009 `wget` and `xboard` left over from an
+old system were deleted from `~/gnu/bin`, and `wget` was dropped from the wrapper image
+along with its `~/.local/bin` symlink. `timeout` is not in the
 gate's list but is needed later by `src/cpmtest/Makefile`. There is
 **no Homebrew and none is wanted**; tools the user installs himself live in
 `~/.local/bin` (cpmtools, cmake, ninja, avr-*) or `~/gnu/bin`, and heavier toolchains have
@@ -228,41 +229,44 @@ codes 124 (deadline), 137 (needed `-KILL`), 125/126/127.
 the user starts it**. Never try to start it yourself and don't assume `docker` works —
 when you need it, ask the user to start it.
 
-**The Linux-only binaries are supplied by Docker wrappers.** (Downloads are not among them
-any more: `fetch_get` prefers the platform's own `curl` and only falls back to `wget`, so
-the `wget` wrapper is there for anything else that asks for it.) `dos2unix`, `unix2dos`,
-`mac2unix`, `unix2mac`, `xz`, `unxz`, `xzcat`, `wget` are symlinks in `~/.local/bin`
+**The Linux-only binaries are supplied by Docker wrappers.** Downloads are not among them:
+`fetch_get` prefers the platform's own `curl`, so `wget` was dropped from the image and its
+wrapper symlink removed. `dos2unix`, `unix2dos`,
+`mac2unix`, `unix2mac`, `xz`, `unxz`, `xzcat` are symlinks in `~/.local/bin`
 pointing at `~/.local/share/crossdev-host-tools/run.sh`, which runs them in the Alpine
 image `host-tools` (built from the `Dockerfile` next to it:
 `docker build -t host-tools ~/.local/share/crossdev-host-tools`; `ARG ALPINE_VERSION=3.20`,
-three packages — `dos2unix`, `xz`, `wget` — ~19 MB). The runner resolves the docker CLI
+two packages — `dos2unix`, `xz` — 14 MB). The runner resolves the docker CLI
 itself, keeps `$0` as the in-container command, bind-mounts the directories of
 absolute operands **at the same absolute path** (so `"$@"` passes through verbatim), and
 refuses to mount anything outside `$HOME`, `/tmp` and `$TMPDIR` — that guard matters
 because the `fetch_tools` probe calls `dos2unix /dev/null /dev/null /dev/null`, and
 mounting host `/dev` over the container's would break the image. Relative operands need no
 extra mount since `$PWD` is always mounted, and non-existent absolute paths (a
-`wget -O …/file.part` target whose directory the fetcher has not created yet) walk up to
+`dos2unix` operand in a directory the fetcher has not created yet) walk up to
 the nearest existing directory. Container writes land as the host uid, so the fetchers'
 `mv -f file.part file` works. Overrides: `CROSSDEV_HOST_TOOLS_IMAGE`,
 `CROSSDEV_HOST_TOOLS_MOUNTS` (space-separated dirs), `DOCKER`.
 
-Once Docker is up, `~/.local/share/crossdev-host-tools/verify.sh` builds the image and
-checks the round-trips. Until the image exists the wrappers exit 1 with the build command
-printed. It checks the `xz -dc | tar` pipeline `src/fetch/native_upx` uses,
-the `wget -U … -O …` form `src/fetch/_archive`'s `fetch_download` falls back to, and
-the two probe invocations the
+Once Docker is up, `tools/verify.sh` builds the image and checks the round-trips; it builds
+from `$HOST_TOOLS_DIR` (default `~/.local/share/crossdev-host-tools`), which is where the
+`Dockerfile`, `run.sh` and `timeout.c` live; the test helpers themselves are in `tools/`. Until the image exists the wrappers exit 1 with the build
+command
+printed. It checks the `xz -dc | tar` pipeline `src/fetch/native_upx` uses, that the image
+really has no `wget` package, and the two probe invocations the
 prereq gate makes. It covers `pty_run.py` too — that a `(Y/N)?` prompt is answered *and*
 the child's own exit status survives (7), that a clean child returns 0, that a program
 reading data hits the deadline (124) instead of being fed `N`, and that the child really
-gets a tty. Run it after any change to the Dockerfile, `run.sh` or `pty_run.py`; 25 checks
+gets a tty. Run it after any change to the Dockerfile, `run.sh` or `pty_run.py`; 27 checks
 pass as of 2026-12-19. Its `check` helper requires exit 0, so a case whose *correct*
 answer is nonzero (7, 124) has to use the `check_status <expected> <label> <cmd…>` helper
 instead. Note that the prereq gate only
 *warns* (and sleeps 5 s) when its `dos2unix` probes fail — it aborts only if the
 executable is missing from `PATH` entirely, so a broken wrapper surfaces much later, inside
-`src/fetch/cross_aztec43` (`set -e`). Alpine 3.20 has no `wget2` package; the wrapper uses
-GNU `wget` there.
+`src/fetch/cross_aztec43` (`set -e`). Alpine's base image still ships busybox
+`wget`, which does not implement the `-U`/`-O` semantics `fetch_download` expects, so
+nothing may depend on an in-container `wget`; `tools/verify.sh` asserts the package stays
+out of the image.
 
 **Controlling terminal vs. interactive prompts.** Two host facts collide on macOS:
 `bin/emu2` opens `/dev/tty` at startup (`init_keyboard`), so without a controlling
@@ -300,9 +304,8 @@ Input/output error`, which replaces the child's exit status. Use
 `tools/pty_run.py` instead (what `./check` uses): it allocates a pty via `pty.fork()`,
 forwards output, and answers `N` only when the child has gone quiet with a `(Y/N)?`-style
 prompt, so a CP/M `A>` prompt or a program reading data is left alone. It returns the
-child's exit status (124 on its own deadline). `verify.sh` in the host-tools directory
-covers its four behaviours; point it at this copy with
-`PTY_RUN=$PWD/tools/pty_run.py verify.sh`.
+child's exit status (124 on its own deadline). `tools/verify.sh` covers its four behaviours
+and defaults `PTY_RUN` to this very copy.
 
 **Which OS a program thinks it is running under.** Programs ask with BDOS function 12
 (*Get Version Number*), and the answer changes which code they take, so a pass/fail result
