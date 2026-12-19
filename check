@@ -7,14 +7,32 @@
 # interactive prompts").  tools/pty_run.py allocates a pty, answers only real prompts
 # and returns the child's exit status.
 #
-# Overrides: PTY_RUN=<path> ./check, MAKE=gmake ./check
+# Usage: ./check [--fetch]
+#   --fetch   also run ./fetch_tools under the pty with ARCHIVE_FIRST=1 (offline), so one
+#             command covers downloads, builds and both suites.  Opt-in because rerunning
+#             fetch_tools rewrites share/ and is slow (see PROJECT.md).
+#
+# Overrides: PTY_RUN=<path> ./check, MAKE=gmake ./check,
+#            CHECK_FETCH_TIMEOUT=<seconds> ./check --fetch
 
 CDPATH= cd -- "$(dirname "$0")" || exit 1
 root=$(pwd -P) || exit 1
 
 PTY_RUN=${PTY_RUN:-$root/tools/pty_run.py}
 MAKE=${MAKE:-make}
+fetch=0
+fetch_timeout=${CHECK_FETCH_TIMEOUT:-3600}
 rc=0
+
+for arg in "$@"; do
+  case $arg in
+  --fetch) fetch=1 ;;
+  *)
+    echo "ERROR: unknown option: $arg (recognized: --fetch)"
+    exit 2
+    ;;
+  esac
+done
 
 if ! command -v python3 > /dev/null 2>&1; then
   echo "ERROR: python3 is required to run the suites under a pty"
@@ -29,6 +47,23 @@ fi
 if [ ! -x "$root/bin/emu2" ]; then
   echo "ERROR: $root/bin/emu2 is missing — run ./fetch_tools first"
   exit 1
+fi
+
+if [ "$fetch" -eq 1 ]; then
+  # run_fetcher forwards ARCHIVE_FIRST to every fetcher; 1 keeps this run offline, so
+  # --fetch verifies the pipeline without touching the network.  With a cold cache that
+  # fails fast by design — run ./fetch_tools by itself to download.
+  echo "── fetch_tools ────────────────────────────────────────────────────────"
+  CDPATH= cd -- "$root" || exit 1
+  env PATH="$root/bin:$PATH" ARCHIVE_FIRST=1 \
+    python3 "$PTY_RUN" --no-deadline "$fetch_timeout" -- ./fetch_tools
+  status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "FAILED: fetch_tools (exit $status)"
+    rc=1
+  else
+    echo "ok: fetch_tools"
+  fi
 fi
 
 for suite in examples cpmtest; do

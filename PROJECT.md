@@ -28,7 +28,7 @@ tool payloads are third-party; see *Licensing traps* below.
 | `fetch_tools` | Runs every fetcher in `src/fetch/` in fixed order; each in its own `env -i sh -c` subshell; logs to `fetch-YYYYMMDD-HHMMSS.log` at root; finishes by making `share/` files read-only (`chmod a=rX`) |
 | `clear_tools` | Deletes generated trees; **keeps `archive/`** |
 | `refresh_tools` | `clear_tools` + `rm -rf archive` + `fetch_tools` (full redownload) |
-| `check` | Runs both test suites under `tools/pty_run.py` — the controlling terminal the CP/M-86 tools require (see *Setup, build, test*) |
+| `check` | Runs both test suites under `tools/pty_run.py` — the controlling terminal the CP/M-86 tools require (see *Setup, build, test*); `--fetch` prepends `./fetch_tools` |
 | `src/fetch/` | One POSIX-sh fragment per tool, named `cross_<tool>` (emulated payload -> `share/`) or `native_<tool>` (host binary -> `bin/`); `_archive` provides `fetch_get` |
 | `src/<tool>-patch/`, `src/tools/`, `src/aztec43-acc/` | Patches, build recipes, native helper C sources |
 | `src/drpackages`, `src/drtools`, `src/mstools`, `src/turbo`, `src/inteltools` | Third-party binaries **intentionally committed in-tree** |
@@ -92,8 +92,14 @@ they notice (see Platform notes). Wrapping in `script(1)` is not enough either: 
 at `Stop DRC (Y/N)?`.
 
 ```sh
-./check        # examples/test_crossdev + src/cpmtest, each under tools/pty_run.py
+./check           # examples/test_crossdev + src/cpmtest, each under tools/pty_run.py
+./check --fetch   # the same, preceded by ./fetch_tools under the pty with ARCHIVE_FIRST=1
 ```
+
+`--fetch` is opt-in: it is the slow stage, it rewrites `share/`, and `ARCHIVE_FIRST=1`
+makes it fail fast rather than download, so a cold cache must be warmed with
+`./fetch_tools` on its own. Its pty deadline is 3600 s; override with
+`CHECK_FETCH_TIMEOUT`.
 
 For one suite only, call the helper directly — it allocates a pty, answers a real
 `(Y/N)?` prompt only after the child has gone quiet, and returns the child's exit status
