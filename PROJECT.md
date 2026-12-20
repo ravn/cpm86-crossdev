@@ -127,7 +127,7 @@ the `.rsp` is *missing* they write it and print `BLESSED`. Consequences:
   (`git diff examples/foo.rsp`) before committing.
 - The failing-test-first rule works here: add the new case, confirm it fails against the
   existing `.rsp` (or that the missing-output case errors), then bless.
-- 52 `.rsp` files are currently tracked; they are expectations, not build output.
+- 53 `.rsp` files are currently tracked; they are expectations, not build output.
 
 **There is no CI in this repository** (no `.github/`, no workflow files). Nothing gates
 a change automatically: a green claim is only as good as the `make` you ran locally and
@@ -366,7 +366,12 @@ already in `docs/manuals/`:
 - At C level the answer to "am I on a terminal?" is binary: `isatty(fd)` returns 1 only if
   the descriptor is attached to `CON:`, and `ttyname(fd)` returns `"CON:"` or NULL (C/86
   Guide pp. 3-33 and 3-62; locally `docs/manuals/DRI_C_Programming_86.txt:3653-3680` and
-  `:5015-5045`). The CLEAR library has no `ioctl`, `stty` or `gtty`, and no DRI document
+  `:5015-5045`). Verified in this toolchain by `examples/ttydrc.c` (in `DRC_CMDS`, run by
+  `make test-drc`): both symbols are in the CLEAR library `share/drc86cpm/clears.l86`, but
+  **no DRC header declares them** — `share/drc86cpm/stdio.h` only has `fileno()` — so the
+  program must supply its own `extern` prototypes; under `emu2` on a pty fd 0/1/2 report
+  `isatty=1 ttyname=CON:` and an unopened fd reports `isatty=0 ttyname=(null)`.
+  The CLEAR library has no `ioctl`, `stty` or `gtty`, and no DRI document
   tells a program what to do with the answer. There is **no console "characteristics
   word"** in any CP/M-86/MP/M-86 document read — CP/M *Plus* has an SCB holding console
   characteristics (function 49), but that is the CP/M-80 product — and the CP/M-86 FCB has

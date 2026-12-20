@@ -65,7 +65,7 @@ ASM_CMDS=hellomas.cmd hellonas.cmd hello803.cmd hello804.cmd hellot86.com
 AZTEC_CMDS=helloazc.cmd helloaza.cmd helloaz7.cmd upxaz7.cmd hello802.cmd mathazc.cmd \
     helloazd.exe mathazd.exe upxazd.exe ovraza.cmd ovrfunc1.ovr ovrfunc2.ovr \
     ovrazd.exe ovrfnd1.ovr ovrfnd2.ovr
-DRC_CMDS=hellodrc.cmd hellodra.cmd hellodr7.cmd upxdrc.cmd upxdra.cmd upxdr7.cmd mathdrc.cmd
+DRC_CMDS=hellodrc.cmd hellodra.cmd hellodr7.cmd upxdrc.cmd upxdra.cmd upxdr7.cmd mathdrc.cmd ttydrc.cmd
 BASIC_CMDS=hellocbs.cmd hellocvt.cmd hellocba.int
 MSC_CMDS=hellomsc.exe hellomso.exe exepkmsc.exe lzexemsc.exe upxmsc.exe
 PLM_CMDS=helloplm.cmd
@@ -287,6 +287,13 @@ hellodrc.cmd: hellodrc.obj
 
 hellodrc.obj: hellodrc.c
 	$(DRCCC) -v4 -o$@ -l$(@:.obj=.lst) hellodrc.c
+
+ttydrc.cmd: ttydrc.obj
+	drccpm_link '$@=$<'
+	$(CMDINFO) $@
+
+ttydrc.obj: ttydrc.c
+	$(DRCCC) -v4 -o$@ -l$(@:.obj=.lst) ttydrc.c
 
 hellodra.cmd: hellodra.obj
 	drccpm_link '$@=$(basename $<)'

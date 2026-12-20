@@ -1,0 +1,5 @@
+fd 0 isatty=1 ttyname=CON:
+fd 1 isatty=1 ttyname=CON:
+fd 2 isatty=1 ttyname=CON:
+fd 99 isatty=0 ttyname=(null)
+

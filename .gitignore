@@ -86,6 +86,7 @@ bin/mzchecksum
 **/hello*.bin
 **/math*.exe
 **/math*.cmd
+**/tty*.cmd
 **/ovr*.cmd
 **/ovr*.exe
 **/ovr*.rsm
